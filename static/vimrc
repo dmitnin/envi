@@ -1,0 +1,268 @@
+"" UTF-8 whatever the locale: listchars below uses non-ASCII characters
+set encoding=utf-8
+scriptencoding utf-8
+
+set tabstop=4
+set shiftwidth=4
+set softtabstop=4
+set expandtab
+set hlsearch
+
+"" Use 256-color mode for the terminal
+set t_Co=256
+
+"" Set visible characters for whitespaces
+set listchars=space:·,nbsp:·,trail:●,tab:>-
+set list
+
+"" Set light-gray color for whitestpace characters
+"" highlight SpecialKey ctermfg=lightgray
+highlight SpecialKey ctermfg=252
+
+"" Highlight trailing spaces in red
+"" highlight TrailingSpace ctermfg=red
+"" match TrailingSpace /\s\+$/
+
+"" Highlight cursor line in Insert mode
+highlight CursorLine cterm=NONE ctermbg=159
+autocmd InsertEnter * set cursorline
+autocmd InsertLeave * set nocursorline
+
+"" Show vim tab line even if only one file is open
+set showtabline=2
+
+" Tell vim to remember certain things when we exit
+" '10 : marks will be remembered for up to 10 previously edited files
+" "100 : will save up to 100 lines for each register
+" :20 : up to 20 lines of command-line history will be remembered
+" %  : saves and restores the buffer list
+" n... : where to save the viminfo files
+set viminfo='10,\"100,:20,%,n~/.viminfo
+
+"" Save/restore last cursor position in a file
+" function! ResCur()
+"     if line("'\"") <= line("$")
+"         normal! g`"
+"         return 1
+"     endif
+" endfunction
+" augroup resCur
+"     autocmd!
+"     autocmd BufWinEnter * call ResCur()
+" augroup END
+
+"" Save/restore last cursor position of each file
+autocmd BufLeave,BufWinLeave * silent! mkview
+autocmd BufReadPost * silent! loadview
+
+"" ======== KEY MAPPINGS ========
+
+"" CTRL+BACKSPACE - Delete one word to the left of the cursor in Insert mode
+inoremap <C-h> <C-\><C-O>dB
+
+"" CTRL+Q - Close Vim
+nnoremap <C-q> <ESC>:qa<CR>
+inoremap <C-q> <ESC>:qa<CR>
+
+"" CTRL+W - Close current tab
+nnoremap <C-w> <ESC>:q<CR>
+inoremap <C-w> <ESC>:q<CR>
+
+"" CTRL+S - Save file (update writes the file to disk only when there are changes)
+nnoremap <C-s> :update<CR>
+inoremap <C-s> <ESC>:update<CR>gi
+
+"" CTRL+A - Select all
+nnoremap <C-a> ggVG
+inoremap <C-a> <Esc>ggVG
+vnoremap <C-a> <Esc>ggVG
+
+"" ALT+UP / ALT+DOWN - Move current line up / down in Insert mode
+nnoremap <A-Up> :m .-2<CR>==
+nnoremap <A-Down> :m .+1<CR>==
+inoremap <A-Up> <Esc>:m .-2<CR>==gi
+inoremap <A-Down> <Esc>:m .+1<CR>==gi
+
+"" ALT+LEFT / ALT+RIGHT - Switch to previous / next tab
+nnoremap <A-Left> :tabprev<CR>
+nnoremap <A-Right> :tabnext<CR>
+inoremap <A-Left> <ESC>:tabprev<CR>
+inoremap <A-Right> <ESC>:tabnext<CR>
+
+"" CTRL+DOWN / CTRL+UP - Scroll down / up one line
+nnoremap <C-Down> <C-E>
+nnoremap <C-Up> <C-Y>
+inoremap <C-Down> <Esc><C-E>gi
+inoremap <C-Up> <Esc><C-Y>gi
+
+"" CTRL+Z - Undo in Insert mode
+inoremap <C-Z> <C-o>:silent! undo<CR>
+nnoremap <C-Z> u
+
+"" CTRL+Y - Redo in Insert mode
+inoremap <C-Y> <C-o>:silent! redo<CR>
+nnoremap <C-Y> <C-R>
+
+"" ALT+W - Toggle word wrap/nowrap - THE KEY COMBINATION DOES NOT WORK :(
+nnoremap <A-w> :set wrap!<CR>
+inoremap <A-w> <ESC>:set wrap!<CR>gi
+
+"" CTRL+F - Trigger search in insert mode
+inoremap <C-f> <C-o>/
+nnoremap <C-f> /
+
+"" F3 - Find next in insert mode
+inoremap <F3> <C-o>n
+nnoremap <F3> n
+
+"" SHIFT+F3 - Find previous in insert mode
+inoremap <S-F3> <C-o>N
+nnoremap <S-F3> N
+
+"" CTRL+K - Search for the word under the cursor in insert mode
+inoremap <C-k> <C-o>*
+
+"" CTRL+L - Clear search highlight
+inoremap <C-l> <C-o>:nohlsearch<CR>
+nnoremap <C-l> :nohlsearch<CR>
+
+"" F5 - Toggle show whitespaces
+nnoremap <F5> :set invlist<CR>
+inoremap <F5> <ESC>:set invlist<CR>gi
+
+"" TAB - Indent the current line / selected lines
+nnoremap <Tab> >>
+vnoremap <Tab> >gv
+
+"" SHIFT+TAB - Unindent the current line / selected lines
+nnoremap <S-Tab> <<
+inoremap <S-Tab> <C-d>
+vnoremap <S-Tab> <gv
+
+"" SHIFT+DEL - Delete current line
+nnoremap <S-Del> dd
+inoremap <S-Del> <C-o>dd
+
+"" ^[[3;2~ - Terminal escape sequence for SHIFT+DEL
+nnoremap ^[[3;2~ dd
+inoremap ^[[3;2~ <C-o>dd
+
+"" Remove trailing whitespaces on save
+augroup trim_trailing_whitespace
+    autocmd!
+    autocmd BufWritePre * :%s/\s\+$//e
+augroup END
+
+"" ======== GREP LINE FORMAT ========
+
+function! TryOpenGrepFileLine()
+    if argc() == 1
+        let file = argv(0)
+        if file =~ ':\d\+\(:\|$\)'
+            "" Extract file path and line number
+            let l:file_path = substitute(file, ':\d\+:\?.*$', '', '')
+            let l:line_no = matchstr(file, ':\d\+\(:\|$\)')
+            let l:line_no = substitute(l:line_no, ':', '', '')
+
+            "" Open the file and jump to the line
+            execute 'edit' l:file_path
+            execute l:line_no
+
+            "" Trigger Vim automatic filetype detection
+            filetype detect
+
+            "" Clear the argument list to avoid reprocessing
+            args!
+        endif
+    endif
+endfunction
+
+autocmd VimEnter * call TryOpenGrepFileLine()
+
+"" ======== PLUGINS ========
+
+let HOME_DIR_PATH = expand('~')
+let PLUGIN_DIR_PATH = HOME_DIR_PATH . '/.vim/bundle'
+
+function! InitPlugin(pluginDirPath)
+    if isdirectory(a:pluginDirPath)
+        exe 'set runtimepath+=' . a:pluginDirPath
+        return v:true
+    else
+        return v:false
+    endif
+endfunction
+
+"" NERDTree Plugin ""
+
+let NERD_TREE_DIR_NAME = 'nerdtree.vim'
+let NERD_TREE_DIR_PATH = PLUGIN_DIR_PATH . '/' . NERD_TREE_DIR_NAME
+
+if InitPlugin(NERD_TREE_DIR_PATH)
+    "" Start NERDTree when Vim is started without file arguments
+    autocmd StdinReadPre * let s:std_in=1
+    autocmd VimEnter * if argc() == 0 && !exists('s:std_in') | NERDTree | endif
+
+    "" Open NERDTree files in new tabs
+    let NERDTreeCustomOpenArgs={'file':{'where': 't'}}
+
+    "" Close NERDTree after a file has been opened
+    let NERDTreeQuitOnOpen=1
+
+    "" Map show/hide NERDTree to F1
+    "" map <F1> :NERDTreeToggle<CR>
+    nnoremap <F1> :NERDTreeToggle<CR>
+    inoremap <F1> <ESC>:NERDTreeToggle<CR>
+endif
+
+let CTRLP_DIR_NAME = 'ctrlp.vim'
+let CTRLP_DIR_PATH = PLUGIN_DIR_PATH . '/' . CTRLP_DIR_NAME
+
+if InitPlugin(CTRLP_DIR_PATH)
+    "" Search by default by filename only
+    let g:ctrlp_by_filename=1
+
+    let g:ctrlp_tabpage_position='l'
+    let g:ctrlp_open_new_file='t'
+
+    "" Open files in new tabs using CtrlP
+    let g:ctrlp_prompt_mappings = {
+        \ 'AcceptSelection("e")': ['<2-LeftMouse>'],
+        \ 'AcceptSelection("t")': ['<cr>'],
+        \ }
+
+    set wildignore+=*/.git/*,*/.svn/*,*/dist-newstyle/*
+    let g:ctrlp_custom_ignore = 'build\|cmake-build'
+
+    let g:ctrlp_buffer_func = { 'enter': 'BrightHighlightOn', 'exit': 'BrightHighlightOff', }
+    function BrightHighlightOn()
+        hi CursorLine ctermbg=lightblue
+    endfunction
+    function BrightHighlightOff()
+        hi CursorLine ctermbg=lightblue
+    endfunction
+endif
+
+let HASKELL_DIR_NAME = 'haskell.vim'
+let HASKELL_DIR_PATH = PLUGIN_DIR_PATH . '/' . HASKELL_DIR_NAME
+
+if InitPlugin(HASKELL_DIR_PATH)
+    let g:haskell_classic_highlighting=1
+endif
+
+syntax on
+filetype plugin indent on
+
+"" Non-blinking cursor
+let &t_SI = "\e[2 q"
+let &t_SR = "\e[4 q"
+let &t_EI = "\e[2 q"
+
+"" ======== FILE TYPES ========
+
+"" Jinja templates of C++ sources
+autocmd BufNewFile,BufRead *.hpp.jinja set syntax=cpp
+autocmd BufNewFile,BufRead *.cpp.jinja set syntax=cpp
+
+"" View Python wheels in Vim
+au BufReadCmd *.whl call zip#Browse(expand("<amatch>"))
