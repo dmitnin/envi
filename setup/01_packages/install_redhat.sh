@@ -11,6 +11,7 @@ source "$SCRIPT_DIR/../../lib/bash/utils.sh"
 # RHEL 9's default python3 is 3.9; envi needs 3.12+, which AppStream ships as python3.12.
 PACKAGES=(
     git
+    openssh-clients
     python3.12
     python3.12-pip
     sqlite

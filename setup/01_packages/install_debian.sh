@@ -12,6 +12,7 @@ PACKAGES=(
     curl
     git
     mc
+    openssh-client
     python-is-python3
     python3-coverage
     python3-pygments  # pygmentize

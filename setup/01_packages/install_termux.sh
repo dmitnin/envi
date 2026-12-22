@@ -14,6 +14,7 @@ PACKAGES=(
     curl
     git
     mc
+    openssh
     python
     sqlite
     vim
