@@ -2,7 +2,7 @@
 #
 # Install system packages for the current OS.
 #
-# Usage: install.sh [debian|xubuntu|redhat|termux]
+# Usage: run.sh [debian|xubuntu|redhat|termux]
 #
 # Without an argument the OS is detected. Pass one to override detection,
 # e.g. `debian` on a plain Ubuntu server where the desktop extras aren't wanted.
@@ -46,7 +46,7 @@ main() {
 
     case "$os" in
         debian|xubuntu|redhat|termux)
-            "$SCRIPT_DIR/install_$os.sh"
+            "$SCRIPT_DIR/_install_$os.sh"
             ;;
         *)
             log_error_and_exit "Unsupported OS: $os. Pass one of: debian, xubuntu, redhat, termux"
