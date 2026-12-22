@@ -1,6 +1,9 @@
 #!/bin/bash
 #
-# Configure git globally: identity, editor and diff-highlight pager.
+# Configure git globally: editor, diff-highlight pager and, with --identity,
+# the user's name and email.
+#
+# Usage: _configure_git.sh [--identity]
 #
 # The identity is kept if already set. Otherwise it's taken from the
 # GIT_USER_NAME and GIT_USER_EMAIL environment variables, or asked for.
@@ -72,8 +75,10 @@ set_diff_highlight() {
 }
 
 
-set_identity user.name  GIT_USER_NAME  "Git user name: "
-set_identity user.email GIT_USER_EMAIL "Git user email: "
+if [[ "${1:-}" == "--identity" ]]; then
+    set_identity user.name  GIT_USER_NAME  "Git user name: "
+    set_identity user.email GIT_USER_EMAIL "Git user email: "
+fi
 
 git config --global core.editor vim
 log_info "Git editor set: 'vim'"
