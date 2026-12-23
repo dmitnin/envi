@@ -36,9 +36,10 @@ class TestTermColor(unittest.TestCase):
             "\033[38;2;16;32;48m",
         )
 
-    def test_ansi_nearest(self) -> None:
-        self.assertEqual(TermModeAnsi.of_color(Color.of("#ff0000"), TermColorLayer.FOREGROUND).value, "\033[31m")
-        self.assertEqual(TermModeAnsi.of_color(Color.of("#ffffff"), TermColorLayer.BACKGROUND).value, "\033[107m")
+    def test_ansi(self) -> None:
+        self.assertEqual(TermModeAnsi.of_index(1, TermColorLayer.FOREGROUND).value, "\033[31m")
+        self.assertEqual(TermModeAnsi.of_index(15, TermColorLayer.BACKGROUND).value, "\033[107m")
+        self.assertEqual(TermModeAnsi.of_grayscale(1, TermColorLayer.BACKGROUND).value, "\033[100m")
         with self.assertRaises(ValueError):
             TermModeAnsi.of_code(256)
 
