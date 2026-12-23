@@ -47,7 +47,8 @@ above before it lands here.
   - `python/src/envi/` — the `envi` package: generic modules directly under
     `envi.*`, tools' code under `envi.app.*`. The venv `~/.envi/venv` finds it
     through `envi.pth`.
-  - `python/test/` — tests.
+  - `python/test/` — tests, run with `python/run_tests.sh` (`--coverage` for
+    an HTML report in `htmlcov/`).
   - `python/*.py` — executables, run with `~/.envi/venv/bin/python`. A big
     tool keeps its code in `envi.app.<tool>` and its executable is a thin
     wrapper.

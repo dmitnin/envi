@@ -1,4 +1,4 @@
 # Python packages for envi's venv, one per line, in pip's requirements format.
 # An app adds its packages here in the same change that adds the app.
 
-coverage  # bash/run_tests.sh --coverage
+coverage  # python/run_tests.sh --coverage
