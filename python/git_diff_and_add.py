@@ -8,6 +8,8 @@ out. The diff ignores whitespace changes and goes through git's pager, so the
 pager set in git's config (e.g. diff-highlight) applies.
 """
 
+from envi.term.colors import CLEAR_SCREEN, CLEAR_SCROLLBACK, MOVE_CURSOR_TO_TOP_LEFT
+
 import argparse
 import os
 import subprocess
@@ -42,8 +44,7 @@ def modified_files() -> list[str]:
 
 def clear_screen() -> None:
     if sys.stdout.isatty():
-        # Clear the screen and the scrollback, and move the cursor home.
-        print("\033[H\033[2J\033[3J", end="", flush=True)
+        print(MOVE_CURSOR_TO_TOP_LEFT + CLEAR_SCREEN + CLEAR_SCROLLBACK, end="", flush=True)
 
 
 def show_diff(path: str) -> None:
