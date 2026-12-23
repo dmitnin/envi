@@ -2,3 +2,4 @@
 # An app adds its packages here in the same change that adds the app.
 
 coverage  # python/run_tests.sh --coverage
+pillow    # python/image_cat.py (icat); opencv-python works too, as --driver opencv
