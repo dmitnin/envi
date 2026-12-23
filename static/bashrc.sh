@@ -16,8 +16,9 @@ if [[ -f "$ENVI_DIR/static/completion.sh" ]]; then
 fi
 
 alias icat="$ENVI_PYTHON $ENVI_DIR/python/image_cat.py"
+alias dude="$ENVI_PYTHON $ENVI_DIR/python/dude.py"
 if declare -F _envi_complete >/dev/null; then
-    complete -F _envi_complete icat
+    complete -F _envi_complete icat dude
 fi
 
 if command -v pygmentize >/dev/null 2>&1; then
