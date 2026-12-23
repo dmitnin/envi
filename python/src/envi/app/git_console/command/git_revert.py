@@ -1,4 +1,4 @@
-from envi.app.git_console.command.git_file_base import CommandGitFileBase
+from envi.app.git_console.command.git_file import CommandGitFile
 from envi.app.git_console.command.utils import print_error
 from envi.app.git_console.file import File, Status
 from envi.app.git_console.git import Git
@@ -7,7 +7,7 @@ from envi.shell import Shell
 import os
 
 
-class CommandGitRevert(CommandGitFileBase):
+class CommandGitRevert(CommandGitFile):
     """
     Discard a file's unstaged changes, or undo a staged rename.
     """

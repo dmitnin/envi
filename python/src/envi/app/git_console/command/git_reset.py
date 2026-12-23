@@ -1,10 +1,10 @@
-from envi.app.git_console.command.git_file_base import CommandGitFileBase
+from envi.app.git_console.command.git_file import CommandGitFile
 from envi.app.git_console.command.utils import print_error
 from envi.app.git_console.file import File, Status
 from envi.app.git_console.git import Git
 
 
-class CommandGitReset(CommandGitFileBase):
+class CommandGitReset(CommandGitFile):
     """
     Unstage a file.
     """

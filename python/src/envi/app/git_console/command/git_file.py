@@ -6,7 +6,7 @@ from envi.app.git_console.file import File
 from abc import abstractmethod
 
 
-class CommandGitFileBase(Command):
+class CommandGitFile(Command):
     """
     A command on one file: the one given by number or path, else the one selected last.
     """

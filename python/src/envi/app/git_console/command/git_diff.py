@@ -1,4 +1,4 @@
-from envi.app.git_console.command.git_file_base import CommandGitFileBase
+from envi.app.git_console.command.git_file import CommandGitFile
 from envi.app.git_console.file import File
 from envi.app.git_console.git import Git
 from envi.term.utils import get_terminal_line_count
@@ -19,7 +19,7 @@ def diff_args(file: File, staged: bool) -> dict[str, bool]:
     return args
 
 
-class CommandGitDiff(CommandGitFileBase):
+class CommandGitDiff(CommandGitFile):
     def __init__(self, staged: bool):
         self._staged = staged
 
