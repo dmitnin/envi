@@ -33,7 +33,7 @@ class TestDude(unittest.TestCase):
         rc, out, err = run_dude("--help")
         self.assertEqual((rc, err), (0, ""))
         self.assertTrue(out.startswith("Usage: dude COMMAND [ARGS...]\n"))
-        self.assertIn("\n  term  Terminal colors\n", out)
+        self.assertIn("\n  setup  Re-apply settings that get reset\n  term   Terminal colors\n", out)
 
     def test_group_help(self) -> None:
         rc, out, _ = run_dude("term", "--help")
@@ -111,7 +111,7 @@ class TestDude(unittest.TestCase):
 class TestDudeCompletion(unittest.TestCase):
 
     def test_command_names(self) -> None:
-        self.assertEqual(complete([""]), ["term"])
+        self.assertEqual(complete([""]), ["setup", "term"])
         self.assertEqual(complete(["t"]), ["term"])
         self.assertEqual(complete(["x"]), [])
         self.assertEqual(complete(["term", ""]), ["colors", "palette"])

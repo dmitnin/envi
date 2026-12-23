@@ -1,5 +1,6 @@
 from envi.app.dude.command.command import Command
 from envi.app.dude.command.group import CommandGroup
+from envi.app.dude.command.handler.bash_script import CommandHandlerBashScript
 from envi.app.dude.command.handler.term_colors import CommandHandlerTermColors
 from envi.app.dude.command.handler.term_palette import CommandHandlerTermPalette
 
@@ -9,6 +10,20 @@ DUDE = CommandGroup(
     name     = "dude",
     desc     = "A Swiss Army knife of small tools",
     children = [
+        CommandGroup(
+            name     = "setup",
+            desc     = "Re-apply settings that get reset",
+            children = [
+                Command(
+                    name    = "ru-keyboard",
+                    desc    = "Set the US and Russian keyboard layouts, Alt+Shift to switch",
+                    handler = CommandHandlerBashScript(
+                        script_name = "setup_ru_keyboard.sh",
+                        details     = "For XFCE, MATE and GNOME, and the running X session.",
+                    ),
+                ),
+            ],
+        ),
         CommandGroup(
             name     = "term",
             desc     = "Terminal colors",
