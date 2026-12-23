@@ -1,11 +1,14 @@
 # envi shell settings. Sourced from ~/.bashrc, see setup/03_bash/run.sh.
 
 ENVI_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENVI_PYTHON="$HOME/.envi/venv/bin/python"
 
 
 alias grep="grep --color=auto --exclude-dir=.git --exclude-dir=build --exclude-dir=cmake-build-debug --binary-files=without-match"
 
 alias activate="source .venv/bin/activate"
+
+alias git-diff-and-add="$ENVI_PYTHON $ENVI_DIR/python/git_diff_and_add.py"
 
 if command -v pygmentize >/dev/null 2>&1; then
     alias ccat="pygmentize -g"
