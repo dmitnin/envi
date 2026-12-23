@@ -51,7 +51,13 @@ GREP_PATTERN:
 
 
 def build_argument_parser() -> ap.ArgumentParser:
-    epilog = "File classes:\n" + "\n".join(f"  {name}" for name in FILE_CLASSES) + """
+    # Names of one class share its regex: PY|PYTHON.
+    class_names: dict[int, list[str]] = {}
+    for name, regex in FILE_CLASSES.items():
+        class_names.setdefault(id(regex), []).append(name)
+    file_classes = ", ".join("|".join(names) for names in class_names.values())
+
+    epilog = f"File classes: {file_classes}" + """
 
 Environment:
   ENVI_FFIND_CACHE_DIR           Directory for cached scans; no caching without it

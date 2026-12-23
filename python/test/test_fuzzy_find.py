@@ -147,7 +147,7 @@ class TestFind(FuzzyFindTestCase):
         rc, out, _ = self.run_ff("--help")
         self.assertEqual(rc, 0)
         self.assertIn("grep, grepvim  GREP_PATTERN [DIR] [PATTERN]", out)
-        self.assertIn("  PY\n", out)
+        self.assertIn("File classes: CPP, PY|PYTHON, ", out)
 
     def test_complete_after_alias_words(self) -> None:
         # As the ff alias calls it: "-c find" first, then --COMPLETE.
