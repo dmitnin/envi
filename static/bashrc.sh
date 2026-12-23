@@ -48,6 +48,8 @@ export ENVI_FFIND_CACHE_DIR=~/.fuzzy_cache
 export ENVI_FFIND_CACHE_MIN_ENTRIES=1000
 export ENVI_FFIND_CACHE_MIN_DURATION=0.1
 export ENVI_FFIND_CACHE_MAX_LIFETIME=300
+export ENVI_FFIND_SKIP_SUBDIRS=.buildozer:.git:.mypy_cache:.svn:__pycache__:CMakeFiles:dist-newstyle:htmlcov:venv
+export ENVI_FFIND_EXCLUDE_GLOBS='*.pyc:*.so:*.swp'
 export ENVI_FFIND_DEBUG=1
 
 if command -v pygmentize >/dev/null 2>&1; then

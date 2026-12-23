@@ -58,10 +58,8 @@ Environment:
   ENVI_FFIND_CACHE_MIN_ENTRIES   Cache a scan with at least this many entries
   ENVI_FFIND_CACHE_MIN_DURATION  Cache a scan that took at least this many seconds
   ENVI_FFIND_CACHE_MAX_LIFETIME  Use a cached scan for at most this many seconds
-  ENVI_FFIND_SKIP_SUBDIRS        Subdirectories not to scan, replacing the default:
-                                 {DEFAULT_SKIP_SUBDIRS}
-  ENVI_FFIND_EXCLUDE_GLOBS       Files to leave out, replacing the default:
-                                 {DEFAULT_EXCLUDE_GLOBS}
+  ENVI_FFIND_SKIP_SUBDIRS        Subdirectories not to scan, e.g. .git:__pycache__
+  ENVI_FFIND_EXCLUDE_GLOBS       Files to leave out, e.g. *.pyc:*.so
   ENVI_FFIND_DEBUG               1 for --debug"""
 
     return ap.ArgumentParser(

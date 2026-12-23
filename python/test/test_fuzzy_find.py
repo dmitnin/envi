@@ -126,16 +126,6 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(self.lines("-E", "PY", "-E", "*.png", "-f", "--skip", ".git"), ["./docs/readme.md"])
         self.assertNotIn("./docs/logo.png", self.lines("--text"))
 
-    def test_default_skip_and_exclude(self) -> None:
-        for name in (".git", "__pycache__"):
-            os.makedirs(os.path.join(self.dir, "src", name, "sub"))
-        open(os.path.join(self.dir, "src/app/main.pyc"), "wb").close()
-        found = self.lines()
-        self.assertFalse([path for path in found if ".git" in path or "__pycache__" in path or path.endswith(".pyc")], found)
-        self.assertIn("./src/__pycache__/sub/", self.lines("-d", "--all"))
-        with mock.patch.dict(os.environ, {"ENVI_FFIND_SKIP_SUBDIRS": ""}):  # Empty: no default
-            self.assertIn("./src/.git/sub/", self.lines("-d"))
-
     def test_env_settings(self) -> None:
         with mock.patch.dict(os.environ, {"ENVI_FFIND_SKIP_SUBDIRS": ".git:lib", "ENVI_FFIND_EXCLUDE_GLOBS": "*.png"}):
             self.assertEqual(self.lines("-f"), ["./docs/readme.md", "./src/app/main.py"])
@@ -228,8 +218,7 @@ class TestGrep(FuzzyFindTestCase):
         with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             rc, out, _ = self.run_ff("-c", "grepvim", "--", "*", stdin="q\n")
         self.assertEqual(rc, 0)
-        self.assertIn("1) ./docs/readme.md\n       1:hello world\n", out)
-        self.assertNotIn(".git", out)
+        self.assertIn("2) ./docs/readme.md\n       1:hello world\n", out)
         subprocess.run.assert_not_called()
 
     def test_grepvim_opens_vim_at_line(self) -> None:
