@@ -1,0 +1,333 @@
+import fuzzy_find
+from envi.app.fuzzy_find.algorithm import Subsequence, find_shortest_subsequence, split_by_regex_matches
+from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
+from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
+from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.grep.options import GrepOptions
+from envi.app.fuzzy_find.grep.pattern import GrepPattern
+from envi.app.fuzzy_find.utils import normalize_dir_path, split_string
+
+import contextlib
+import io
+import os
+import re
+import stat
+import tempfile
+import unittest
+from unittest import mock
+
+
+_ESCAPE = re.compile(r"\033\[[0-9;]*m")
+
+# No user's settings: no cache, nothing skipped, no debug output.
+_CLEAN_ENV = {name: value for name, value in os.environ.items() if not name.startswith("FUZZY_")}
+
+
+class FuzzyFindTestCase(unittest.TestCase):
+    """Runs fuzzy_find in a temporary directory tree."""
+
+    FILES = {
+        "lib/python/envi/arg_parser.py": "import os\nclass ArgParser:\n    pass\n",
+        "src/app/main.py":               'def main():\n    print("don\'t")\n',
+        "docs/readme.md":                "hello world\n-v is not an option\n",
+        "docs/logo.png":                 "\x89PNG",
+        ".git/config":                   "[core]\n",
+    }
+
+    def setUp(self) -> None:
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        self.dir = temp_dir.name
+
+        for path, content in self.FILES.items():
+            self.write(path, content)
+
+        old_cwd = os.getcwd()
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, old_cwd)
+
+        patcher = mock.patch.dict(os.environ, _CLEAN_ENV, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def write(self, path: str, content: str) -> None:
+        full_path = os.path.join(self.dir, path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        with open(full_path, "w", newline="") as f:
+            f.write(content)
+
+    def read(self, path: str) -> str:
+        with open(os.path.join(self.dir, path), newline="") as f:
+            return f.read()
+
+    def run_ff(self, *argv: str, stdin: str = "") -> tuple[int, str, str]:
+        """Exit code, stdout without colors, and stderr. stdout isn't a terminal, as in a pipe."""
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
+             mock.patch("sys.stdin", io.StringIO(stdin)):
+            try:
+                rc = fuzzy_find.main(list(argv))
+            except SystemExit as e:
+                rc = e.code if isinstance(e.code, int) else 1
+        return rc, _ESCAPE.sub("", stdout.getvalue()), stderr.getvalue()
+
+    def lines(self, *argv: str) -> list[str]:
+        rc, out, err = self.run_ff(*argv)
+        self.assertEqual((rc, err), (0, ""))
+        return out.splitlines()
+
+
+class TestFind(FuzzyFindTestCase):
+
+    def test_all(self) -> None:
+        self.assertEqual(self.lines("--skip", ".git"), [
+            "./docs/", "./docs/logo.png", "./docs/readme.md",
+            "./lib/", "./lib/python/", "./lib/python/envi/", "./lib/python/envi/arg_parser.py",
+            "./src/", "./src/app/", "./src/app/main.py",
+        ])
+
+    def test_fuzzy_best_first(self) -> None:
+        # A match in the file name beats one across directories.
+        self.assertEqual(self.lines("ap"), ["./src/app/", "./lib/python/envi/arg_parser.py", "./src/app/main.py"])
+
+    def test_glob_and_file_class(self) -> None:
+        expected = ["./lib/python/envi/arg_parser.py", "./src/app/main.py"]
+        self.assertEqual(self.lines("*.py"), expected)
+        self.assertEqual(self.lines("PY"), expected)
+
+    def test_dir_and_pattern_in_either_order(self) -> None:
+        self.assertEqual(self.lines("lib", "arg"), ["lib/python/envi/arg_parser.py"])
+        self.assertEqual(self.lines("arg", "lib/"), ["lib/python/envi/arg_parser.py"])
+        self.assertEqual(self.lines("lib"), ["lib/python/", "lib/python/envi/", "lib/python/envi/arg_parser.py"])
+
+    def test_root_dir_has_one_slash(self) -> None:
+        self.assertEqual(fuzzy_find.normalize_dir_path("/"), "/")
+        command = fuzzy_find.CommandFind(
+            config=fuzzy_find.Config(args=fuzzy_find.build_argument_parser().parse([]), command_class=fuzzy_find.CommandFind),
+            args=fuzzy_find.build_argument_parser().parse([]),
+            words=["/"],
+            after_separator=None,
+        )
+        self.assertEqual(command.scan_dir_prefix, "/")
+
+    def test_pattern_marks(self) -> None:
+        self.assertEqual(self.lines("/ma"), ["./src/app/main.py"])  # File names only
+        self.assertEqual(self.lines("py/"), ["./lib/python/"])     # Directories only
+
+    def test_filters(self) -> None:
+        self.assertEqual(self.lines("-f", "-n", "2", "--skip", ".git"), ["./docs/logo.png", "./docs/readme.md"])
+        self.assertEqual(self.lines("-d", "doc"), ["./docs/"])
+        self.assertEqual(self.lines("-I", "*.md:*.png"), ["./docs/logo.png", "./docs/readme.md"])
+        self.assertEqual(self.lines("-E", "PY", "-E", "*.png", "-f", "--skip", ".git"), ["./docs/readme.md"])
+        self.assertNotIn("./docs/logo.png", self.lines("--text"))
+
+    def test_env_settings(self) -> None:
+        with mock.patch.dict(os.environ, {"FUZZY_SKIP_SUBDIRS": ".git:lib", "FUZZY_EXCLUDE_GLOBS": "*.png"}):
+            self.assertEqual(self.lines("-f"), ["./docs/readme.md", "./src/app/main.py"])
+            self.assertIn("./.git/config", self.lines("-f", "--all"))
+
+    def test_errors(self) -> None:
+        self.assertEqual(self.run_ff("x", "y"), (1, "", "fuzzy_find: Neither 'x' nor 'y' is a directory\n"))
+        self.assertEqual(self.run_ff("a", "b", "c")[0], 1)
+        self.assertEqual(self.run_ff("-f", "-d")[0], 1)
+        self.assertEqual(self.run_ff("NOSUCHCLASS")[2], "fuzzy_find: Unknown file class 'NOSUCHCLASS'\n")
+        with mock.patch.dict(os.environ, {"FUZZY_CACHE_MIN_ENTRIES": "many"}):
+            self.assertIn("Integer is expected", self.run_ff()[2])
+
+        rc, _, err = self.run_ff("-c", "bogus")
+        self.assertEqual(rc, 2)
+        self.assertIn("Invalid value of -c 'bogus'", err)
+
+    def test_help(self) -> None:
+        rc, out, _ = self.run_ff("--help")
+        self.assertEqual(rc, 0)
+        self.assertIn("grep, grepvim  GREP_PATTERN [DIR] [PATTERN]", out)
+        self.assertIn("  PY\n", out)
+
+    def test_complete_after_alias_words(self) -> None:
+        # As the ff alias calls it: "-c find" first, then --COMPLETE.
+        rc, out, _ = self.run_ff("-c", "find", "--COMPLETE", "--dir")
+        self.assertEqual((rc, out), (0, "--directories\tMatch subdirectories only (no regular files)\n"))
+        rc, out, _ = self.run_ff("-c", "find", "--COMPLETE", "-c")
+        self.assertEqual(out, "")  # -c is given already
+
+
+class TestScanCache(FuzzyFindTestCase):
+
+    def test_cached_scan(self) -> None:
+        cache_dir = os.path.join(self.dir, "cache")
+        with mock.patch.dict(os.environ, {"FUZZY_CACHE_DIR_PATH": cache_dir, "FUZZY_SKIP_SUBDIRS": "cache"}):
+            first = self.lines("-f")
+            self.assertEqual(len(os.listdir(cache_dir)), 1)
+
+            # A new file isn't seen until the cached scan is invalidated.
+            self.write("new.txt", "")
+            self.assertEqual(self.lines("-f"), first)
+            self.assertIn("./new.txt", self.lines("-f", "-x"))
+            self.assertIn("./new.txt", self.lines("-f", "-C"))
+
+    def test_key_has_device_and_inode(self) -> None:
+        cache = DirectoryScanCache(os.path.join(self.dir, "cache"), None, None, None)
+        name = cache._get_cache_file_name(DirectoryScanInput(dir_path=self.dir, skip_subdirs=[]))
+        st = os.stat(self.dir)
+        self.assertTrue(name.startswith(f"{st.st_dev}-{st.st_ino}-"), name)
+
+
+class TestGrep(FuzzyFindTestCase):
+
+    def test_grep_pattern_first(self) -> None:
+        self.assertEqual(self.lines("-c", "grep", "hello"), ["./docs/readme.md:1:hello world"])
+        self.assertEqual(self.lines("-c", "grep", "hello", "docs"), ["docs/readme.md:1:hello world"])
+        self.assertEqual(self.lines("-c", "grep", "class", "PY"), ["./lib/python/envi/arg_parser.py:2:class ArgParser:"])
+
+    def test_grep_patterns_after_separator(self) -> None:
+        self.assertEqual(self.lines("-c", "grep", "--", "class", "Parser"), ["./lib/python/envi/arg_parser.py:2:class ArgParser:"])
+        self.assertEqual(self.lines("-c", "grep", "src", "--", "print", "~nothing"), ['src/app/main.py:2:    print("don\'t")'])
+        self.assertEqual(self.lines("-c", "grep", "--", "print", "^don"), [])
+
+    def test_quotes_and_dashes_in_patterns(self) -> None:
+        self.assertEqual(self.lines("-c", "grep", "don't"), ['./src/app/main.py:2:    print("don\'t")'])
+        self.assertEqual(self.lines("-c", "grep", "--", "-v is"), ["./docs/readme.md:2:-v is not an option"])
+
+    def test_whole_words_and_case(self) -> None:
+        self.assertEqual(self.lines("-c", "grep", "--", "[Arg]"), [])
+        self.assertEqual(self.lines("-c", "grep", "-w", "ArgParser"), ["./lib/python/envi/arg_parser.py:2:class ArgParser:"])
+        self.assertEqual(self.lines("-c", "grep", "-i", "HELLO"), ["./docs/readme.md:1:hello world"])
+        self.assertEqual(self.lines("-c", "grep", "--", "Arg*er"), ["./lib/python/envi/arg_parser.py:2:class ArgParser:"])
+
+    def test_binary_and_non_utf8_skipped(self) -> None:
+        # grep -I: a binary file, or one that isn't UTF-8 in a UTF-8 locale, gives no "Binary file" line.
+        with open(os.path.join(self.dir, "docs/latin1.txt"), "wb") as f:
+            f.write("caf\xe9 hello\n".encode("latin-1"))
+        with open(os.path.join(self.dir, "docs/data.dat"), "wb") as f:
+            f.write(b"hello\x00\n")
+        self.assertEqual(self.lines("-c", "grep", "hello", "docs"), ["docs/readme.md:1:hello world"])
+
+    def test_errors(self) -> None:
+        self.assertEqual(self.run_ff("-c", "grep")[2], "fuzzy_find: Command `grep` requires at least one argument\n")
+        self.assertIn("requires at least one grep pattern", self.run_ff("-c", "grep", "--")[2])
+        self.assertIn("Use -- to specify multiple grep patterns", self.run_ff("-c", "grep", "a", "b", "c", "d")[2])
+
+    def test_grepvim_quit(self) -> None:
+        # Two files match: the question comes, "q" quits without running vim.
+        with mock.patch("fuzzy_find.subprocess") as subprocess:
+            rc, out, _ = self.run_ff("-c", "grepvim", "--", "*", stdin="q\n")
+        self.assertEqual(rc, 0)
+        self.assertIn("2) ./docs/readme.md\n       1:hello world\n", out)
+        subprocess.run.assert_not_called()
+
+    def test_grepvim_opens_vim_at_line(self) -> None:
+        with mock.patch("fuzzy_find.subprocess") as subprocess:
+            self.run_ff("-c", "grepvim", "class")
+        subprocess.run.assert_called_once_with(["vim", "./lib/python/envi/arg_parser.py", "+2"])
+
+
+class TestVimAndTouch(FuzzyFindTestCase):
+
+    def test_vim_choice(self) -> None:
+        with mock.patch("fuzzy_find.subprocess") as subprocess:
+            rc, out, _ = self.run_ff("-c", "vim", "PY", stdin="x\n9\n2\n")
+        self.assertEqual(rc, 0)
+        self.assertIn("Dude, a numeric option!", out)
+        self.assertIn("Dude, an option from 1 to 2", out)
+        subprocess.run.assert_called_once_with(["vim", "./src/app/main.py"])
+
+    def test_vim_all_and_eof(self) -> None:
+        with mock.patch("fuzzy_find.subprocess") as subprocess:
+            self.run_ff("-c", "vim", "PY", stdin="a\n")
+            subprocess.run.assert_called_once_with(["vim", "-p", "./lib/python/envi/arg_parser.py", "./src/app/main.py"])
+            subprocess.run.reset_mock()
+            self.assertEqual(self.run_ff("-c", "vim", "PY", stdin="")[0], 0)  # Ctrl+D
+            subprocess.run.assert_not_called()
+
+    def test_touch_in_the_only_matching_dir(self) -> None:
+        rc, out, _ = self.run_ff("-c", "touch", "envi/new.py")
+        self.assertEqual((rc, out), (0, "$ touch ./lib/python/envi/new.py\n"))
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "lib/python/envi/new.py")))
+
+    def test_touch_arguments(self) -> None:
+        rc, out, _ = self.run_ff("-c", "touch", "lib", "envi", "x.py")
+        self.assertEqual(out, "$ touch lib/python/envi/x.py\n")
+        rc, out, _ = self.run_ff("-c", "touch", "--skip", ".git", "top.txt", stdin="3\n")
+        self.assertIn("1) ./docs/top.txt", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.dir, "lib/python/top.txt")))
+        self.assertIn("No file name", self.run_ff("-c", "touch", "envi/")[2])
+        self.assertIn("requires at least one argument", self.run_ff("-c", "touch")[2])
+
+
+class TestReplace(FuzzyFindTestCase):
+
+    def test_replace(self) -> None:
+        self.write("src/app/run.sh", "echo old\r\nold again\r\n")
+        os.chmod(os.path.join(self.dir, "src/app/run.sh"), 0o755)
+
+        rc, out, _ = self.run_ff("-c", "replace", "src", "--", "old", "new")
+        self.assertEqual(rc, 0)
+        self.assertEqual(out, "src/app/run.sh:1:echo new\r\nsrc/app/run.sh:2:new again\r\n")
+        self.assertEqual(self.read("src/app/run.sh"), "echo new\r\nnew again\r\n")
+        self.assertTrue(os.stat(os.path.join(self.dir, "src/app/run.sh")).st_mode & stat.S_IXUSR)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "src/app"))), ["main.py", "run.sh"])
+
+    def test_temp_name_taken_and_non_utf8(self) -> None:
+        self.write("docs/readme.md.1", "")
+        self.write("docs/readme.md.2", "")
+        self.run_ff("-c", "replace", "readme", "hello", "bye")
+        self.assertEqual(self.read("docs/readme.md"), "bye world\n-v is not an option\n")
+        self.assertEqual(self.read("docs/readme.md.2"), "")
+
+    def test_file_not_utf8_is_left_alone(self) -> None:
+        latin1_path = os.path.join(self.dir, "docs/latin1.txt")
+        with open(latin1_path, "wb") as f:
+            f.write(b"caf\xe9 bye\n")
+
+        command = fuzzy_find.CommandReplace.__new__(fuzzy_find.CommandReplace)
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout):
+            command.file_replace(latin1_path, "bye", "x")
+        self.assertIn(f"File '{latin1_path}' was not changed", stdout.getvalue())
+        self.assertEqual(open(latin1_path, "rb").read(), b"caf\xe9 bye\n")
+        self.assertEqual(sorted(os.listdir(os.path.dirname(latin1_path))), ["latin1.txt", "logo.png", "readme.md"])
+
+    def test_errors(self) -> None:
+        self.assertIn("requires at least two arguments", self.run_ff("-c", "replace", "a")[2])
+        self.assertIn("requires a match and a replacement", self.run_ff("-c", "replace", "--", "a")[2])
+
+
+class TestParts(unittest.TestCase):
+
+    def test_split_dir_and_pattern(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(fuzzy_find.split_dir_and_pattern([], "find"), (None, None))
+            self.assertEqual(fuzzy_find.split_dir_and_pattern([d], "find"), (d, None))
+            self.assertEqual(fuzzy_find.split_dir_and_pattern(["p"], "find"), (None, "p"))
+            self.assertEqual(fuzzy_find.split_dir_and_pattern(["p", d], "find"), (d, "p"))
+            with self.assertRaises(FuzzyFindError):
+                fuzzy_find.split_dir_and_pattern([d, d, d], "find")
+
+    def test_utils(self) -> None:
+        self.assertEqual(split_string("a::b:", ":"), ["a", "b"])
+        self.assertEqual(split_string(None, ":"), [])
+        self.assertEqual(normalize_dir_path("a//b/./c/"), "a/b/c")
+        self.assertEqual(normalize_dir_path("./"), ".")
+
+    def test_subsequence(self) -> None:
+        subsequence = find_shortest_subsequence("lib/arg_parser.py", "py", end_index=len("arg_parser.py"))
+        assert subsequence is not None
+        self.assertEqual(subsequence.indexes, [15, 16])
+        self.assertEqual(Subsequence([1, 2, 4]).colorize("abcde", "<"), "a<bc\033[0md<e\033[0m")
+        with self.assertRaises(ValueError):
+            Subsequence([2, 1])
+
+    def test_split_by_regex_matches(self) -> None:
+        regexes = [re.compile("bc"), re.compile("cd")]
+        self.assertEqual(split_by_regex_matches("abcde", regexes), [("a", 0), ("b", 1), ("c", 2), ("d", 1), ("e", 0)])
+
+    def test_grep_pattern_marks(self) -> None:
+        options = GrepOptions(ignore_case=False, whole_words=False)
+        self.assertEqual(GrepPattern("~a", options).to_grep_args(), ["-v", "-F", "-e", "a"])
+        self.assertEqual(GrepPattern("[a]", options).to_grep_args(), ["-w", "-F", "-e", "a"])
+        self.assertEqual(GrepPattern("a*b", options).to_grep_args(), ["-P", "-e", "a.*?b"])
+
+
+if __name__ == "__main__":  # pragma: no cover
+    unittest.main()

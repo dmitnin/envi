@@ -32,17 +32,22 @@ class TestCompletionSh(unittest.TestCase):
         for name in ("a b.png", "c.png", "d.txt"):
             open(os.path.join(self.dir, name), "w").close()
 
-    def complete(self, *words: str, comp_type: int = 9, cword: int | None = None) -> tuple[list[str], str, str]:
+    def complete(self,
+                 *words: str,
+                 comp_type: int = 9,
+                 cword: int | None = None,
+                 alias: str = "{command}") -> tuple[list[str], str, str]:
         """
         Run _envi_complete for `tool WORD...` with the cursor in word number
-        cword, the last one by default. Return COMPREPLY, the compopt options
-        and stderr.
+        cword, the last one by default. alias is the alias of tool, with
+        {command} for the tool's command. Return COMPREPLY, the compopt
+        options and stderr.
         """
         words_sh = " ".join(f"'{word}'" for word in ("tool", *words))
         script = f"""
             source '{COMPLETION_SH}'
             compopt() {{ printf '%s ' "$@" >> compopt.out; }}
-            alias tool='{sys.executable} {self.tool}'
+            alias tool='{alias.format(command=f"{sys.executable} {self.tool}")}'
             COMP_WORDS=({words_sh})
             COMP_CWORD={len(words) if cword is None else cword}
             COMP_TYPE={comp_type}
@@ -80,6 +85,12 @@ class TestCompletionSh(unittest.TestCase):
     def test_only_words_before_cursor(self) -> None:
         # The word after the cursor isn't passed, so FILE is still to be completed.
         self.assertEqual(self.complete("c", "c.png", cword=1), (["c.png"], "-o filenames", ""))
+
+    def test_alias_with_noglob_and_fixed_words(self) -> None:
+        # Like the fuzzy_find aliases: the tool is the alias's last command, --color is given by the alias.
+        alias = "set -f; _envi_noglob {command} --color green"
+        self.assertEqual(self.complete("--", alias=alias), (["--help"], "", ""))
+        self.assertEqual(self.complete("", alias=alias), (["a b.png", "c.png"], "-o filenames", ""))
 
 if __name__ == "__main__":  # pragma: no cover
     unittest.main()

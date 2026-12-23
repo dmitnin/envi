@@ -21,6 +21,37 @@ if declare -F _envi_complete >/dev/null; then
     complete -F _envi_complete icat dude
 fi
 
+# Runs a command, then turns globbing back on. For aliases that start with
+# "set -f; _envi_noglob": the alias turns globbing off before bash expands
+# the arguments, so "ff *.py" passes *.py to the tool as it is.
+_envi_noglob() {
+    local rc=0
+    "$@" || rc=$?
+    set +f
+    return "$rc"
+}
+
+_ENVI_FUZZY_FIND="_envi_noglob $ENVI_PYTHON $ENVI_DIR/python/fuzzy_find.py"
+alias ff="set -f; $_ENVI_FUZZY_FIND -c find"
+alias ffind="set -f; $_ENVI_FUZZY_FIND -c find"
+alias vf="set -f; $_ENVI_FUZZY_FIND -c vim"
+alias vimf="set -f; $_ENVI_FUZZY_FIND -c vim"
+alias touchf="set -f; $_ENVI_FUZZY_FIND -c touch"
+alias grepf="set -f; $_ENVI_FUZZY_FIND -c grep"
+alias grepvim="set -f; $_ENVI_FUZZY_FIND -c grepvim"
+if declare -F _envi_complete >/dev/null; then
+    complete -F _envi_complete ff ffind vf vimf touchf grepf grepvim
+fi
+unset _ENVI_FUZZY_FIND
+
+export FUZZY_CACHE_DIR_PATH=~/.fuzzy_cache
+export FUZZY_CACHE_MIN_ENTRIES=1000
+export FUZZY_CACHE_MIN_DURATION=0.1
+export FUZZY_CACHE_MAX_LIFETIME=300
+export FUZZY_SKIP_SUBDIRS=.buildozer:.git:.mypy_cache:.svn:__pycache__:CMakeFiles:dist-newstyle:htmlcov:venv
+export FUZZY_EXCLUDE_GLOBS='*.pyc:*.so:*.swp'
+export FUZZY_SEARCH_DEBUG=1
+
 if command -v pygmentize >/dev/null 2>&1; then
     alias ccat="pygmentize -g"
 fi

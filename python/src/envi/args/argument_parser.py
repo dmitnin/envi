@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from typing import Any, NoReturn
 
 
-# The first word when bash asks for completions: TOOL --COMPLETE WORD... CURRENT_WORD.
-# See static/completion.sh.
+# The word that asks for completions: TOOL [WORD...] --COMPLETE WORD... CURRENT_WORD.
+# Words before it come from an alias. See static/completion.sh.
 COMPLETE_OPTION = "--COMPLETE"
 
 EXIT_USAGE = 2
@@ -79,14 +79,17 @@ class ArgumentParser:
     def parse_or_exit(self, argv: list[str] | None = None) -> SimpleNamespace:
         """
         Parse argv, sys.argv[1:] by default. Exit after printing completions for
-        "--COMPLETE ...", after printing help, or with EXIT_USAGE after a wrong
-        command line.
+        "[WORD...] --COMPLETE WORD...", after printing help, or with EXIT_USAGE
+        after a wrong command line.
         """
         if argv is None:
             argv = sys.argv[1:]
 
-        if argv[:1] == [COMPLETE_OPTION]:
-            for completion in self.complete(argv[1:]):
+        # An alias can put fixed words before it, e.g. "tool -c find --COMPLETE ...":
+        # they're completed as if typed.
+        if COMPLETE_OPTION in argv:
+            index = argv.index(COMPLETE_OPTION)
+            for completion in self.complete(argv[:index] + argv[index + 1:]):
                 print(completion)
             sys.exit(0)
 

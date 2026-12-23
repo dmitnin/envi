@@ -151,6 +151,14 @@ class TestArgsParse(unittest.TestCase):
             self.assertEqual(cm.exception.code, 0)
             self.assertEqual(stdout.getvalue(), "--dry-run\n")
 
+            # Words before --COMPLETE, e.g. from an alias, count as typed: --dry-run isn't offered twice.
+            stdout.truncate(0)
+            stdout.seek(0)
+            with self.assertRaises(SystemExit) as cm:
+                self.parser.parse_or_exit(["--dry-run", "--COMPLETE", "--dr"])
+            self.assertEqual(cm.exception.code, 0)
+            self.assertEqual(stdout.getvalue(), "")
+
         self.assertEqual(self.parser.parse_or_exit(["a"]).file_path, "a")
 
 

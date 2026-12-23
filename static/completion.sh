@@ -37,7 +37,9 @@ _envi_print_completion_hints() {
 _envi_complete() {
     local -a cmd
     if [[ -n "${BASH_ALIASES[$1]+set}" ]]; then
-        read -ra cmd <<< "${BASH_ALIASES[$1]}"
+        # The alias's last command, e.g. after "set -f;", without the _envi_noglob wrapper.
+        read -ra cmd <<< "${BASH_ALIASES[$1]##*;}"
+        [[ "${cmd[0]:-}" == "_envi_noglob" ]] && cmd=("${cmd[@]:1}")
     else
         cmd=("$1")
     fi
