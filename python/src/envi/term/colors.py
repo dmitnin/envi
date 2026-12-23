@@ -61,4 +61,4 @@ CLEAR_SCROLLBACK           = "\033[3J"
 
 
 def term_color(value: str) -> TermColor:
-    return TermModeTruecolor.of(value=value)
+    return TermModeTruecolor.of_color(value)
