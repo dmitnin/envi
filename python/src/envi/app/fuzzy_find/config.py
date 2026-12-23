@@ -8,21 +8,21 @@ from types import SimpleNamespace
 
 class Config:
     """
-    The options and the FUZZY_* environment variables, checked and combined.
+    The options and the ENVI_FFIND_* environment variables, checked and combined.
     """
 
     def __init__(self, args: SimpleNamespace, requires_text: bool):
-        self.cache_dir_path = os.getenv("FUZZY_CACHE_DIR_PATH")
-        self.cache_min_entries = self._get_env_int("FUZZY_CACHE_MIN_ENTRIES")
-        self.cache_min_duration = self._get_env_float("FUZZY_CACHE_MIN_DURATION")
-        self.cache_max_lifetime = self._get_env_float("FUZZY_CACHE_MAX_LIFETIME")
+        self.cache_dir_path = os.getenv("ENVI_FFIND_CACHE_DIR")
+        self.cache_min_entries = self._get_env_int("ENVI_FFIND_CACHE_MIN_ENTRIES")
+        self.cache_min_duration = self._get_env_float("ENVI_FFIND_CACHE_MIN_DURATION")
+        self.cache_max_lifetime = self._get_env_float("ENVI_FFIND_CACHE_MAX_LIFETIME")
 
         if args.all:
             self.skip_subdirs: list[str] = []
             self.exclude_globs: list[str] = []
         else:
-            self.skip_subdirs = split_string(os.getenv("FUZZY_SKIP_SUBDIRS"), ":")
-            self.exclude_globs = split_string(os.getenv("FUZZY_EXCLUDE_GLOBS"), ":")
+            self.skip_subdirs = split_string(os.getenv("ENVI_FFIND_SKIP_SUBDIRS"), ":")
+            self.exclude_globs = split_string(os.getenv("ENVI_FFIND_EXCLUDE_GLOBS"), ":")
 
         self.skip_subdirs.extend(self._split_strings(args.skip, ":"))
         self.exclude_globs.extend(self._split_strings(args.exclude, ":"))
@@ -57,7 +57,7 @@ class Config:
             case _:
                 self.colorize_output = True
 
-        self.debug = (args.debug or (self._get_env_int("FUZZY_SEARCH_DEBUG") or 0) != 0) and not self.is_output_piped
+        self.debug = (args.debug or (self._get_env_int("ENVI_FFIND_DEBUG") or 0) != 0) and not self.is_output_piped
 
     def _split_strings(self, strings: list[str] | None, separator: str) -> list[str]:
         return [

@@ -54,13 +54,15 @@ def build_argument_parser() -> ap.ArgumentParser:
     epilog = "File classes:\n" + "\n".join(f"  {name}" for name in FILE_CLASSES) + """
 
 Environment:
-  FUZZY_CACHE_DIR_PATH      Directory for cached scans; no caching without it
-  FUZZY_CACHE_MIN_ENTRIES   Cache a scan with at least this many entries
-  FUZZY_CACHE_MIN_DURATION  Cache a scan that took at least this many seconds
-  FUZZY_CACHE_MAX_LIFETIME  Use a cached scan for at most this many seconds
-  FUZZY_SKIP_SUBDIRS        Subdirectories not to scan, e.g. .git:__pycache__
-  FUZZY_EXCLUDE_GLOBS       Files to leave out, e.g. *.pyc:*.so
-  FUZZY_SEARCH_DEBUG        1 for --debug"""
+  ENVI_FFIND_CACHE_DIR           Directory for cached scans; no caching without it
+  ENVI_FFIND_CACHE_MIN_ENTRIES   Cache a scan with at least this many entries
+  ENVI_FFIND_CACHE_MIN_DURATION  Cache a scan that took at least this many seconds
+  ENVI_FFIND_CACHE_MAX_LIFETIME  Use a cached scan for at most this many seconds
+  ENVI_FFIND_SKIP_SUBDIRS        Subdirectories not to scan, replacing the default:
+                                 {DEFAULT_SKIP_SUBDIRS}
+  ENVI_FFIND_EXCLUDE_GLOBS       Files to leave out, replacing the default:
+                                 {DEFAULT_EXCLUDE_GLOBS}
+  ENVI_FFIND_DEBUG               1 for --debug"""
 
     return ap.ArgumentParser(
         program   = PROGRAM,
@@ -83,7 +85,7 @@ Environment:
             ap.OptionDesc("-I,--include",     ap.ArgumentType.String,  default=None, multiple=True, desc="File globs to include in search result, colon-separated"),
             ap.OptionDesc("-E,--exclude",     ap.ArgumentType.String,  default=None, multiple=True, desc="File globs to exclude from search result, colon-separated"),
             ap.OptionDesc("--text",           ap.ArgumentType.Flag,                             desc="Exclude non-text file extensions, force --files"),
-            ap.OptionDesc("--all",            ap.ArgumentType.Flag,                             desc="Disregard FUZZY_SKIP_SUBDIRS and FUZZY_EXCLUDE_GLOBS"),
+            ap.OptionDesc("--all",            ap.ArgumentType.Flag,                             desc="Disregard ENVI_FFIND_SKIP_SUBDIRS and ENVI_FFIND_EXCLUDE_GLOBS"),
             ap.OptionDesc("-i,--ignore-case", ap.ArgumentType.Flag,                             desc="Ignore case in grep"),
             ap.OptionDesc("-w,--words",       ap.ArgumentType.Flag,                             desc="Match whole words only in grep"),
             ap.OptionDesc("-n,--max-results", ap.ArgumentType.Integer, default=None,            desc="Limit the number of printed files"),

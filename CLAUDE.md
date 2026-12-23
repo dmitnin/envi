@@ -55,6 +55,11 @@ above before it lands here.
     tool keeps its code in `envi.app.<tool>` and its executable is a thin
     wrapper.
 
+## Environment variables
+
+- Every environment variable that envi reads starts with `ENVI_`. A tool's
+  own add the tool's short name: `ENVI_FFIND_SKIP_SUBDIRS` for fuzzy_find.
+
 ## Shell scripts
 
 - `#!/bin/bash` and `set -euo pipefail`; log through `bash/lib/log.sh`.

@@ -24,7 +24,7 @@ from unittest import mock
 _ESCAPE = re.compile(r"\033\[[0-9;]*m")
 
 # No user's settings: no cache, nothing skipped, no debug output.
-_CLEAN_ENV = {name: value for name, value in os.environ.items() if not name.startswith("FUZZY_")}
+_CLEAN_ENV = {name: value for name, value in os.environ.items() if not name.startswith("ENVI_FFIND_")}
 
 
 class FuzzyFindTestCase(unittest.TestCase):
@@ -126,8 +126,18 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(self.lines("-E", "PY", "-E", "*.png", "-f", "--skip", ".git"), ["./docs/readme.md"])
         self.assertNotIn("./docs/logo.png", self.lines("--text"))
 
+    def test_default_skip_and_exclude(self) -> None:
+        for name in (".git", "__pycache__"):
+            os.makedirs(os.path.join(self.dir, "src", name, "sub"))
+        open(os.path.join(self.dir, "src/app/main.pyc"), "wb").close()
+        found = self.lines()
+        self.assertFalse([path for path in found if ".git" in path or "__pycache__" in path or path.endswith(".pyc")], found)
+        self.assertIn("./src/__pycache__/sub/", self.lines("-d", "--all"))
+        with mock.patch.dict(os.environ, {"ENVI_FFIND_SKIP_SUBDIRS": ""}):  # Empty: no default
+            self.assertIn("./src/.git/sub/", self.lines("-d"))
+
     def test_env_settings(self) -> None:
-        with mock.patch.dict(os.environ, {"FUZZY_SKIP_SUBDIRS": ".git:lib", "FUZZY_EXCLUDE_GLOBS": "*.png"}):
+        with mock.patch.dict(os.environ, {"ENVI_FFIND_SKIP_SUBDIRS": ".git:lib", "ENVI_FFIND_EXCLUDE_GLOBS": "*.png"}):
             self.assertEqual(self.lines("-f"), ["./docs/readme.md", "./src/app/main.py"])
             self.assertIn("./.git/config", self.lines("-f", "--all"))
 
@@ -136,7 +146,7 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(self.run_ff("a", "b", "c")[0], 1)
         self.assertEqual(self.run_ff("-f", "-d")[0], 1)
         self.assertEqual(self.run_ff("NOSUCHCLASS")[2], "fuzzy_find: Unknown file class 'NOSUCHCLASS'\n")
-        with mock.patch.dict(os.environ, {"FUZZY_CACHE_MIN_ENTRIES": "many"}):
+        with mock.patch.dict(os.environ, {"ENVI_FFIND_CACHE_MIN_ENTRIES": "many"}):
             self.assertIn("Integer is expected", self.run_ff()[2])
 
         rc, _, err = self.run_ff("-c", "bogus")
@@ -161,7 +171,7 @@ class TestScanCache(FuzzyFindTestCase):
 
     def test_cached_scan(self) -> None:
         cache_dir = os.path.join(self.dir, "cache")
-        with mock.patch.dict(os.environ, {"FUZZY_CACHE_DIR_PATH": cache_dir, "FUZZY_SKIP_SUBDIRS": "cache"}):
+        with mock.patch.dict(os.environ, {"ENVI_FFIND_CACHE_DIR": cache_dir, "ENVI_FFIND_SKIP_SUBDIRS": "cache"}):
             first = self.lines("-f")
             self.assertEqual(len(os.listdir(cache_dir)), 1)
 
@@ -218,7 +228,8 @@ class TestGrep(FuzzyFindTestCase):
         with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             rc, out, _ = self.run_ff("-c", "grepvim", "--", "*", stdin="q\n")
         self.assertEqual(rc, 0)
-        self.assertIn("2) ./docs/readme.md\n       1:hello world\n", out)
+        self.assertIn("1) ./docs/readme.md\n       1:hello world\n", out)
+        self.assertNotIn(".git", out)
         subprocess.run.assert_not_called()
 
     def test_grepvim_opens_vim_at_line(self) -> None:

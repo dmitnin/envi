@@ -2,8 +2,8 @@
 #
 # Set the git identity globally: the user's name and email.
 #
-# Each is kept if already set. Otherwise it's taken from the GIT_USER_NAME and
-# GIT_USER_EMAIL environment variables, or asked for.
+# Each is kept if already set. Otherwise it's taken from the ENVI_GIT_USER_NAME
+# and ENVI_GIT_USER_EMAIL environment variables, or asked for.
 
 set -euo pipefail
 
@@ -46,5 +46,5 @@ set_identity() {
 }
 
 
-set_identity user.name  GIT_USER_NAME  "Git user name: "
-set_identity user.email GIT_USER_EMAIL "Git user email: "
+set_identity user.name  ENVI_GIT_USER_NAME  "Git user name: "
+set_identity user.email ENVI_GIT_USER_EMAIL "Git user email: "
