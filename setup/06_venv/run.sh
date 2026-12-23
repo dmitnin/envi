@@ -5,7 +5,7 @@
 # The venv is built with the newest Python 3.12 or later that's installed. A
 # venv that's broken or built with an older Python is rebuilt. The venv can
 # import envi's Python modules from python/src through the file envi.pth,
-# and gets the packages listed in requirements.txt.
+# and gets an up-to-date pip and the packages listed in requirements.txt.
 
 set -euo pipefail
 
@@ -62,7 +62,11 @@ create_venv() {
 
     mkdir -p "$(dirname "$VENV_DIR")"
     "$python" -m venv --clear "$VENV_DIR"
-    "$venv_python" -m pip install --quiet --upgrade pip < /dev/null
+}
+
+upgrade_pip() {
+    "$VENV_DIR/bin/python" -m pip install --quiet --upgrade pip < /dev/null
+    log_info_dim "Pip is up to date: $("$VENV_DIR/bin/python" -m pip --version | cut -d' ' -f1-2)"
 }
 
 # Point the venv at envi's Python modules. Python skips a path in a .pth
@@ -89,11 +93,13 @@ install_requirements() {
     fi
 
     log_info "Installing packages from '$REQUIREMENTS_FILE'..."
-    "$VENV_DIR/bin/python" -m pip install --quiet -r "$REQUIREMENTS_FILE" < /dev/null
+    "$VENV_DIR/bin/python" -m pip install --quiet --disable-pip-version-check \
+        -r "$REQUIREMENTS_FILE" < /dev/null
     log_info "Packages installed"
 }
 
 
 create_venv
+upgrade_pip
 write_pth_file
 install_requirements
