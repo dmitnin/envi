@@ -11,6 +11,15 @@ alias activate="source .venv/bin/activate"
 alias git-diff-and-add="$ENVI_PYTHON $ENVI_DIR/python/git_diff_and_add.py"
 alias got="$ENVI_PYTHON $ENVI_DIR/python/git_console.py"
 
+if [[ -f "$ENVI_DIR/static/completion.sh" ]]; then
+    source "$ENVI_DIR/static/completion.sh"
+fi
+
+alias icat="$ENVI_PYTHON $ENVI_DIR/python/image_cat.py"
+if declare -F _envi_complete >/dev/null; then
+    complete -F _envi_complete icat
+fi
+
 if command -v pygmentize >/dev/null 2>&1; then
     alias ccat="pygmentize -g"
 fi
