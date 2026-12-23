@@ -6,7 +6,7 @@ import re
 from collections import deque
 
 
-class FileCompleter(Completer):
+class CompleterFile(Completer):
     """
     Completes a path to a file whose name matches a pattern.
 

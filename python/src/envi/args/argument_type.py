@@ -1,5 +1,5 @@
-from envi.args.completer.directory import DirectoryCompleter
-from envi.args.completer.file import FileCompleter
+from envi.args.completer.directory import CompleterDirectory
+from envi.args.completer.file import CompleterFile
 
 import re
 from abc import ABC, abstractmethod
@@ -171,7 +171,7 @@ class ArgumentTypeSelect(ArgumentType):
 
 
 class ArgumentTypeFile(ArgumentType):
-    """A path to a file. Completion offers the files whose names match a pattern, see FileCompleter."""
+    """A path to a file. Completion offers the files whose names match a pattern, see CompleterFile."""
 
     METAVAR = "FILE"
 
@@ -180,7 +180,7 @@ class ArgumentTypeFile(ArgumentType):
                  glob_pattern: str | None = None,
                  skip_dirs: set[str] | None = None,
                  max_scanned_entries: int | None = None):
-        self._completer = FileCompleter(
+        self._completer = CompleterFile(
             regex_pattern       = regex_pattern,
             glob_pattern        = glob_pattern,
             skip_dirs           = skip_dirs,
@@ -203,7 +203,7 @@ class ArgumentTypeDirectory(ArgumentType):
     METAVAR = "DIR"
 
     def __init__(self, skip_dirs: set[str] | None = None):
-        self._completer = DirectoryCompleter(skip_dirs=skip_dirs)
+        self._completer = CompleterDirectory(skip_dirs=skip_dirs)
 
     @override
     def complete(self, prefix: str) -> list[str]:

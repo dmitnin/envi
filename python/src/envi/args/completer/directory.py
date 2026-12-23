@@ -1,7 +1,7 @@
 from envi.args.completer.base import Completer
 
 
-class DirectoryCompleter(Completer):
+class CompleterDirectory(Completer):
     """
     Completes a directory path: the subdirectories that start with the typed name.
     """
