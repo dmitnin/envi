@@ -4,19 +4,19 @@
 #
 # The venv is built with the newest Python 3.12 or later that's installed. A
 # venv that's broken or built with an older Python is rebuilt. The venv can
-# import envi's Python libraries from lib/python through the file envi.pth,
+# import envi's Python modules from python/src through the file envi.pth,
 # and gets the packages listed in requirements.txt.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-source "$REPO_DIR/lib/bash/log.sh"
+source "$REPO_DIR/bash/log.sh"
 
 
 VENV_DIR="$HOME/.envi/venv"
 REQUIREMENTS_FILE="$SCRIPT_DIR/requirements.txt"
-PYTHON_LIB_DIR="$REPO_DIR/lib/python"
+PYTHON_SRC_DIR="$REPO_DIR/python/src"
 
 # Newest first; plain python3 last, as it may be an older system Python.
 PYTHON_CANDIDATES=(python3.14 python3.13 python3.12 python3)
@@ -65,21 +65,21 @@ create_venv() {
     "$venv_python" -m pip install --quiet --upgrade pip < /dev/null
 }
 
-# Point the venv at envi's Python libraries. Python skips a path in a .pth
-# file that doesn't exist, so this is harmless before lib/python is added.
+# Point the venv at envi's Python modules. Python skips a path in a .pth
+# file that doesn't exist, so this is harmless before python/src is added.
 write_pth_file() {
     local site_dir pth_file
 
     site_dir="$("$VENV_DIR/bin/python" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
     pth_file="$site_dir/envi.pth"
 
-    if [[ "$(cat "$pth_file" 2>/dev/null || true)" == "$PYTHON_LIB_DIR" ]]; then
-        log_info_dim "File '$pth_file' already points at '$PYTHON_LIB_DIR'"
+    if [[ "$(cat "$pth_file" 2>/dev/null || true)" == "$PYTHON_SRC_DIR" ]]; then
+        log_info_dim "File '$pth_file' already points at '$PYTHON_SRC_DIR'"
         return 0
     fi
 
-    echo "$PYTHON_LIB_DIR" > "$pth_file"
-    log_info "File '$pth_file' now points at '$PYTHON_LIB_DIR'"
+    echo "$PYTHON_SRC_DIR" > "$pth_file"
+    log_info "File '$pth_file' now points at '$PYTHON_SRC_DIR'"
 }
 
 install_requirements() {

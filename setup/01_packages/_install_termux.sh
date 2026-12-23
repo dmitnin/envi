@@ -5,7 +5,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/../../lib/bash/log.sh"
+source "$SCRIPT_DIR/../../bash/log.sh"
 
 
 # Termux's python is current (3.12+) and includes venv and pip.

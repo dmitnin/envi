@@ -6,7 +6,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-source "$REPO_DIR/lib/bash/utils.sh"
+source "$REPO_DIR/bash/utils.sh"
 
 
 link_file "$REPO_DIR/static/sqliterc" "$HOME/.sqliterc"
