@@ -41,8 +41,10 @@ above before it lands here.
 - `static/` — files used only by reference: linked (e.g. as `~/.vimrc`) or
   sourced (e.g. `static/bashrc.sh` from `~/.bashrc`). Setup never copies or
   generates them. Links point here, never into a numbered step folder.
-- `bash/` — bash helpers sourced by scripts (`log.sh`, `utils.sh`) and bash
-  scripts, flat.
+- `bash/` — bash executables, flat, such as the scripts behind `dude`
+  commands.
+  - `bash/lib/` — helpers that scripts source, never run (`log.sh`,
+    `utils.sh`).
 - `python/` — Python, laid out like this:
   - `python/src/envi/` — the `envi` package: generic modules directly under
     `envi.*`, tools' code under `envi.app.*`. The venv `~/.envi/venv` finds it
@@ -55,7 +57,7 @@ above before it lands here.
 
 ## Shell scripts
 
-- `#!/bin/bash` and `set -euo pipefail`; log through `bash/log.sh`.
+- `#!/bin/bash` and `set -euo pipefail`; log through `bash/lib/log.sh`.
 - Every step is safe to run again: it detects what's already done and leaves
   it alone, and it never overwrites a user's existing files.
 - Scripts may run as `curl ... | bash`, where stdin is the script itself:

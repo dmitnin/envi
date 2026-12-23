@@ -9,7 +9,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-source "$REPO_DIR/bash/log.sh"
+source "$REPO_DIR/bash/lib/log.sh"
 
 
 BASHRC="$HOME/.bashrc"
