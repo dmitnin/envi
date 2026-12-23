@@ -1,0 +1,127 @@
+"""
+fuzzy_find: find files by a fuzzy pattern, and print, open, grep or change
+them. Run through the aliases ff, vf, touchf, grepf, grepvim of static/bashrc.sh,
+each with its -c COMMAND. See TODO.md for ideas.
+"""
+
+from envi.app.fuzzy_find.command.base import Command
+from envi.app.fuzzy_find.commands import COMMANDS
+from envi.app.fuzzy_find.config import Config
+from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.file_classes import FILE_CLASSES
+from envi.args.argument_parser import COMPLETE_OPTION
+import envi.args as ap
+import envi.debug as debug
+
+import sys
+
+try:
+    # Importing readline gives input() line editing: arrow keys, history.
+    import readline  # noqa: F401
+except ImportError:
+    pass
+
+
+PROGRAM = "fuzzy_find"
+
+# Separates DIR and PATTERN from the grep patterns, or from MATCH REPLACEMENT.
+SEPARATOR = "--"
+
+
+DESC = """\
+Find files by a fuzzy pattern, and print, open, grep or change them.
+
+Arguments of the commands, DIR and PATTERN in either order:
+  find, vim      [DIR] [PATTERN]
+  touch          [DIR] [PATTERN/]FILE_NAME, or DIR PATTERN FILE_NAME
+  grep, grepvim  GREP_PATTERN [DIR] [PATTERN], or [DIR] [PATTERN] -- GREP_PATTERN...
+  replace        [DIR] [PATTERN] MATCH REPLACEMENT
+
+PATTERN, by default *:
+  abc    Fuzzy case-insensitive match, e.g. 'A/backup'
+  /abc   Fuzzy match, file names only
+  abc/   Fuzzy match, only directories
+  *.py   Glob, matches file names only
+  PY     A file class, see below
+
+GREP_PATTERN:
+  abc               Lines with abc; * and ? are globs
+  ^abc, ~abc, abc~  Lines without abc
+  [abc], {abc}      The whole word abc"""
+
+
+def build_argument_parser() -> ap.ArgumentParser:
+    epilog = "File classes:\n" + "\n".join(f"  {name}" for name in FILE_CLASSES) + """
+
+Environment:
+  FUZZY_CACHE_DIR_PATH      Directory for cached scans; no caching without it
+  FUZZY_CACHE_MIN_ENTRIES   Cache a scan with at least this many entries
+  FUZZY_CACHE_MIN_DURATION  Cache a scan that took at least this many seconds
+  FUZZY_CACHE_MAX_LIFETIME  Use a cached scan for at most this many seconds
+  FUZZY_SKIP_SUBDIRS        Subdirectories not to scan, e.g. .git:__pycache__
+  FUZZY_EXCLUDE_GLOBS       Files to leave out, e.g. *.pyc:*.so
+  FUZZY_SEARCH_DEBUG        1 for --debug"""
+
+    return ap.ArgumentParser(
+        program   = PROGRAM,
+        desc      = DESC,
+        epilog    = epilog,
+        arguments = [
+            ap.ArgumentDesc(
+                name     = "ARG",
+                type_    = ap.ArgumentType.Directory(),
+                default  = None,
+                multiple = True,
+                desc     = "DIR, PATTERN and the command's own arguments, see above",
+            ),
+        ],
+        options   = [
+            ap.OptionDesc("-c,--command",     ap.ArgumentType.Select(COMMANDS), default="find", desc="Command to execute"),
+            ap.OptionDesc("-f,--files",       ap.ArgumentType.Flag,                             desc="Match regular files only (no subdirs)"),
+            ap.OptionDesc("-d,--directories", ap.ArgumentType.Flag,                             desc="Match subdirectories only (no regular files)"),
+            ap.OptionDesc("-s,--skip",        ap.ArgumentType.String,  default=None, multiple=True, desc="Subdirectories not to scan, colon-separated"),
+            ap.OptionDesc("-I,--include",     ap.ArgumentType.String,  default=None, multiple=True, desc="File globs to include in search result, colon-separated"),
+            ap.OptionDesc("-E,--exclude",     ap.ArgumentType.String,  default=None, multiple=True, desc="File globs to exclude from search result, colon-separated"),
+            ap.OptionDesc("--text",           ap.ArgumentType.Flag,                             desc="Exclude non-text file extensions, force --files"),
+            ap.OptionDesc("--all",            ap.ArgumentType.Flag,                             desc="Disregard FUZZY_SKIP_SUBDIRS and FUZZY_EXCLUDE_GLOBS"),
+            ap.OptionDesc("-i,--ignore-case", ap.ArgumentType.Flag,                             desc="Ignore case in grep"),
+            ap.OptionDesc("-w,--words",       ap.ArgumentType.Flag,                             desc="Match whole words only in grep"),
+            ap.OptionDesc("-n,--max-results", ap.ArgumentType.Integer, default=None,            desc="Limit the number of printed files"),
+            ap.OptionDesc("-C,--no-cache",    ap.ArgumentType.Flag,                             desc="Disable cached directory scans"),
+            ap.OptionDesc("-x,--invalidate",  ap.ArgumentType.Flag,                             desc="Invalidate cached directory scan"),
+            ap.OptionDesc("--color",          ap.ArgumentType.Select({"auto": "auto", "never": "never", "always": "always"}),
+                                                                               default="auto",  desc="Colorize the output"),
+            ap.OptionDesc("-D,--debug",       ap.ArgumentType.Flag,                             desc="Print debug information about each search"),
+        ],
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+
+    arg_parser = build_argument_parser()
+
+    # The words after "--" are the command's, e.g. grep patterns; envi.args only ends options there.
+    after_separator = None
+    if COMPLETE_OPTION not in argv and SEPARATOR in argv:
+        index = argv.index(SEPARATOR)
+        argv, after_separator = argv[:index], argv[index + 1:]
+
+    args = arg_parser.parse_or_exit(argv)
+    command_class: type[Command] = args.command
+
+    try:
+        config = Config(args=args, requires_text=command_class.requires_text())
+        debug.set_enabled(config.debug)
+
+        command = command_class(config=config, args=args, words=args.arg or [], after_separator=after_separator)
+        command.execute()
+    except (FuzzyFindError, OSError) as e:
+        print(f"{PROGRAM}: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print()
+        return 130
+
+    return 0

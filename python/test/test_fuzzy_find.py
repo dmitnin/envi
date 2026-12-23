@@ -1,10 +1,14 @@
-import fuzzy_find
 from envi.app.fuzzy_find.algorithm import Subsequence, find_shortest_subsequence, split_by_regex_matches
+from envi.app.fuzzy_find.command.find import CommandFind
+from envi.app.fuzzy_find.command.replace import CommandReplace
+from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.error import FuzzyFindError
 from envi.app.fuzzy_find.grep.options import GrepOptions
 from envi.app.fuzzy_find.grep.pattern import GrepPattern
+from envi.app.fuzzy_find.main import build_argument_parser, main
 from envi.app.fuzzy_find.utils import normalize_dir_path, split_string
 
 import contextlib
@@ -66,7 +70,7 @@ class FuzzyFindTestCase(unittest.TestCase):
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr), \
              mock.patch("sys.stdin", io.StringIO(stdin)):
             try:
-                rc = fuzzy_find.main(list(argv))
+                rc = main(list(argv))
             except SystemExit as e:
                 rc = e.code if isinstance(e.code, int) else 1
         return rc, _ESCAPE.sub("", stdout.getvalue()), stderr.getvalue()
@@ -101,10 +105,11 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(self.lines("lib"), ["lib/python/", "lib/python/envi/", "lib/python/envi/arg_parser.py"])
 
     def test_root_dir_has_one_slash(self) -> None:
-        self.assertEqual(fuzzy_find.normalize_dir_path("/"), "/")
-        command = fuzzy_find.CommandFind(
-            config=fuzzy_find.Config(args=fuzzy_find.build_argument_parser().parse([]), command_class=fuzzy_find.CommandFind),
-            args=fuzzy_find.build_argument_parser().parse([]),
+        self.assertEqual(normalize_dir_path("/"), "/")
+        args = build_argument_parser().parse([])
+        command = CommandFind(
+            config=Config(args=args, requires_text=False),
+            args=args,
             words=["/"],
             after_separator=None,
         )
@@ -210,14 +215,14 @@ class TestGrep(FuzzyFindTestCase):
 
     def test_grepvim_quit(self) -> None:
         # Two files match: the question comes, "q" quits without running vim.
-        with mock.patch("fuzzy_find.subprocess") as subprocess:
+        with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             rc, out, _ = self.run_ff("-c", "grepvim", "--", "*", stdin="q\n")
         self.assertEqual(rc, 0)
         self.assertIn("2) ./docs/readme.md\n       1:hello world\n", out)
         subprocess.run.assert_not_called()
 
     def test_grepvim_opens_vim_at_line(self) -> None:
-        with mock.patch("fuzzy_find.subprocess") as subprocess:
+        with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             self.run_ff("-c", "grepvim", "class")
         subprocess.run.assert_called_once_with(["vim", "./lib/python/envi/arg_parser.py", "+2"])
 
@@ -225,7 +230,7 @@ class TestGrep(FuzzyFindTestCase):
 class TestVimAndTouch(FuzzyFindTestCase):
 
     def test_vim_choice(self) -> None:
-        with mock.patch("fuzzy_find.subprocess") as subprocess:
+        with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             rc, out, _ = self.run_ff("-c", "vim", "PY", stdin="x\n9\n2\n")
         self.assertEqual(rc, 0)
         self.assertIn("Dude, a numeric option!", out)
@@ -233,7 +238,7 @@ class TestVimAndTouch(FuzzyFindTestCase):
         subprocess.run.assert_called_once_with(["vim", "./src/app/main.py"])
 
     def test_vim_all_and_eof(self) -> None:
-        with mock.patch("fuzzy_find.subprocess") as subprocess:
+        with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
             self.run_ff("-c", "vim", "PY", stdin="a\n")
             subprocess.run.assert_called_once_with(["vim", "-p", "./lib/python/envi/arg_parser.py", "./src/app/main.py"])
             subprocess.run.reset_mock()
@@ -280,7 +285,7 @@ class TestReplace(FuzzyFindTestCase):
         with open(latin1_path, "wb") as f:
             f.write(b"caf\xe9 bye\n")
 
-        command = fuzzy_find.CommandReplace.__new__(fuzzy_find.CommandReplace)
+        command = CommandReplace.__new__(CommandReplace)
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
             command.file_replace(latin1_path, "bye", "x")
@@ -297,12 +302,12 @@ class TestParts(unittest.TestCase):
 
     def test_split_dir_and_pattern(self) -> None:
         with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(fuzzy_find.split_dir_and_pattern([], "find"), (None, None))
-            self.assertEqual(fuzzy_find.split_dir_and_pattern([d], "find"), (d, None))
-            self.assertEqual(fuzzy_find.split_dir_and_pattern(["p"], "find"), (None, "p"))
-            self.assertEqual(fuzzy_find.split_dir_and_pattern(["p", d], "find"), (d, "p"))
+            self.assertEqual(split_dir_and_pattern([], "find"), (None, None))
+            self.assertEqual(split_dir_and_pattern([d], "find"), (d, None))
+            self.assertEqual(split_dir_and_pattern(["p"], "find"), (None, "p"))
+            self.assertEqual(split_dir_and_pattern(["p", d], "find"), (d, "p"))
             with self.assertRaises(FuzzyFindError):
-                fuzzy_find.split_dir_and_pattern([d, d, d], "find")
+                split_dir_and_pattern([d, d, d], "find")
 
     def test_utils(self) -> None:
         self.assertEqual(split_string("a::b:", ":"), ["a", "b"])
