@@ -113,11 +113,15 @@ heal_old_bitbucket_urls() {
 # Needs the key added on the host's site first. On the first connection ssh shows
 # the host's fingerprint: compare it with the one the host publishes before 'yes'.
 test_connections() {
-    local entry name host url
+    local entry name host url answer=""
 
-    echo -n "Add the keys above, then press Enter to test the connections (Ctrl+C to skip): " >&2
-    if ! read -r 2>/dev/null < /dev/tty; then
+    echo -n "Add the keys above, then press Enter to test the connections [Yn]: " >&2
+    if ! read -r answer 2>/dev/null < /dev/tty; then
         log_info_dim "No terminal, connection test skipped"
+        return 0
+    fi
+    if [[ "$answer" == [nN]* ]]; then
+        log_info_dim "Connection test skipped"
         return 0
     fi
 
