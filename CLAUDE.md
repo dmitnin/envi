@@ -65,3 +65,5 @@ above before it lands here.
   that a file exists before sourcing it.
 - An app's aliases and completions go into `static/bashrc.sh` in the same
   change that adds the app.
+- A Python tool built on `envi.args.ArgumentParser` gets bash completion
+  from `static/completion.sh`: `complete -F _envi_complete TOOL`.
