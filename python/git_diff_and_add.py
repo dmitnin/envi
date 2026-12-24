@@ -17,7 +17,7 @@ import sys
 
 try:
     # Importing readline gives input() line editing: arrow keys, history.
-    import readline  # noqa: F401
+    import readline  # noqa: F401  # pyright: ignore[reportUnusedImport]
 except ImportError:
     pass
 

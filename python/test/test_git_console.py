@@ -71,7 +71,7 @@ class TestGitConsole(GitRepoTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        Git._project_dir_path = None
+        Git._project_dir_path = None  # pyright: ignore[reportPrivateUsage]
         self.addCleanup(setattr, Git, "_project_dir_path", None)
 
         self.write("a.txt", "one\n")

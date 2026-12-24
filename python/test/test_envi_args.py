@@ -6,11 +6,12 @@ import io
 import os
 import tempfile
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator
+from typing import Any
 
 
 @contextlib.contextmanager
-def chdir_temp(paths: list[str]) -> Iterator[str]:
+def chdir_temp(paths: list[str]) -> Generator[str]:
     """A temporary current directory with the given files; a path ending in "/" is a directory."""
     old_cwd = os.getcwd()
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -42,7 +43,7 @@ class TestArgsParse(unittest.TestCase):
             ],
         )
 
-    def parse(self, *argv: str) -> dict:
+    def parse(self, *argv: str) -> dict[str, Any]:
         return vars(self.parser.parse(list(argv)))
 
     def assertError(self, argv: list[str], message: str) -> None:
@@ -114,7 +115,9 @@ class TestArgsParse(unittest.TestCase):
 
     def test_own_h_option_keeps_long_help(self) -> None:
         parser = ap.ArgumentParser("tool", [], [ap.OptionDesc("-h,--height", ap.ArgumentType.Integer, default="1")])
-        self.assertEqual(parser.get_option("--help").names, ["--help"])
+        option = parser.get_option("--help")
+        assert option is not None
+        self.assertEqual(option.names, ["--help"])
 
     def test_types(self) -> None:
         self.assertEqual(ap.ArgumentType.Float.cast("1.5"), 1.5)
@@ -182,7 +185,7 @@ class TestArgsCompletion(unittest.TestCase):
 
     def assertComplete(self, words: list[str], names: list[str]) -> None:
         """names are option names; the expected lines add their descriptions."""
-        expected = []
+        expected: list[str] = []
         for name in names:
             option = self.parser.get_option(name)
             expected.append(f"{name}\t{option.desc}" if option is not None else name)

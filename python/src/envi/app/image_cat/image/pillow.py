@@ -2,16 +2,20 @@ from envi.app.image_cat.image.base import Image
 from envi.type.color import Color
 
 from PIL import Image as PILImage
-from typing import Self, override
+from typing import Self, cast, override
 
 
 class ImagePillow(Image):
     def __init__(self, image: PILImage.Image):
         # convert() clips 16-bit grays to 0..255 instead of scaling them down.
         if image.mode.startswith("I;16"):
-            image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")
+            # Pillow's types for point() mention numpy, which isn't installed: partly unknown
+            image = image.convert("I").point(lambda value: value * (1 / 256)).convert("L")  # pyright: ignore[reportUnknownMemberType]
         self._image = image.convert("RGBA")
-        self._pixels = self._image.load()
+        pixels = self._image.load()
+        if pixels is None:
+            raise OSError("Image has no pixel data")
+        self._pixels = pixels
 
     @classmethod
     @override
@@ -32,11 +36,13 @@ class ImagePillow(Image):
 
     @override
     def get_pixel(self, x: int, y: int) -> Color:
-        r, g, b, a = self._pixels[x, y]
+        # An RGBA image's pixel is always 4 ints 0..255
+        r, g, b, a = cast(tuple[int, int, int, int], self._pixels[x, y])
         return Color(red=r / 255, green=g / 255, blue=b / 255, alpha=a / 255)
 
     @override
     def resize(self, width: int, height: int) -> Self:
         return type(self)(
-            image = self._image.resize(size=(width, height), resample=PILImage.Resampling.LANCZOS),
+            # Pillow's types for resize() mention numpy, which isn't installed: partly unknown
+            image = self._image.resize(size=(width, height), resample=PILImage.Resampling.LANCZOS),  # pyright: ignore[reportUnknownMemberType]
         )

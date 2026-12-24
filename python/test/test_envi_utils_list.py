@@ -8,7 +8,7 @@ class TestUtilsList(unittest.TestCase):
     def test_all_of(self):
         self.assertEqual(envi.utils.list.all_of([], lambda x: True), True)
         self.assertEqual(envi.utils.list.all_of([], lambda x: False), True)
-        self.assertEqual(envi.utils.list.all_of([], lambda x: x % 2 == 0), True)
+        self.assertEqual(envi.utils.list.all_of(list[int](), lambda x: x % 2 == 0), True)
 
         self.assertEqual(envi.utils.list.all_of([42], lambda x: True), True)
         self.assertEqual(envi.utils.list.all_of([42], lambda x: False), False)
@@ -26,7 +26,7 @@ class TestUtilsList(unittest.TestCase):
     def test_any_of(self):
         self.assertEqual(envi.utils.list.any_of([], lambda x: True), False)
         self.assertEqual(envi.utils.list.any_of([], lambda x: False), False)
-        self.assertEqual(envi.utils.list.any_of([], lambda x: x % 2 == 0), False)
+        self.assertEqual(envi.utils.list.any_of(list[int](), lambda x: x % 2 == 0), False)
 
         self.assertEqual(envi.utils.list.any_of([42], lambda x: True), True)
         self.assertEqual(envi.utils.list.any_of([42], lambda x: False), False)
@@ -44,7 +44,7 @@ class TestUtilsList(unittest.TestCase):
     def test_none_of(self):
         self.assertEqual(envi.utils.list.none_of([], lambda x: True), True)
         self.assertEqual(envi.utils.list.none_of([], lambda x: False), True)
-        self.assertEqual(envi.utils.list.none_of([], lambda x: x % 2 == 0), True)
+        self.assertEqual(envi.utils.list.none_of(list[int](), lambda x: x % 2 == 0), True)
 
         self.assertEqual(envi.utils.list.none_of([42], lambda x: True), False)
         self.assertEqual(envi.utils.list.none_of([42], lambda x: False), True)
@@ -62,7 +62,7 @@ class TestUtilsList(unittest.TestCase):
     def test_find_first_index(self):
         self.assertEqual(envi.utils.list.find_first_index([], lambda x: True), None)
         self.assertEqual(envi.utils.list.find_first_index([], lambda x: False), None)
-        self.assertEqual(envi.utils.list.find_first_index([], lambda x: x % 2 == 0), None)
+        self.assertEqual(envi.utils.list.find_first_index(list[int](), lambda x: x % 2 == 0), None)
 
         self.assertEqual(envi.utils.list.find_first_index([42], lambda x: True), 0)
         self.assertEqual(envi.utils.list.find_first_index([42], lambda x: False), None)
@@ -80,7 +80,7 @@ class TestUtilsList(unittest.TestCase):
     def test_find_first(self):
         self.assertEqual(envi.utils.list.find_first([], lambda x: True), None)
         self.assertEqual(envi.utils.list.find_first([], lambda x: False), None)
-        self.assertEqual(envi.utils.list.find_first([], lambda x: x % 2 == 0), None)
+        self.assertEqual(envi.utils.list.find_first(list[int](), lambda x: x % 2 == 0), None)
 
         self.assertEqual(envi.utils.list.find_first([42], lambda x: True), 42)
         self.assertEqual(envi.utils.list.find_first([42], lambda x: False), None)
@@ -138,7 +138,7 @@ class TestUtilsList(unittest.TestCase):
 
 
     def test_merged_iterators(self):
-        def merged(left: list, right: list) -> list:
+        def merged(left: list[int], right: list[int]) -> list[tuple[int | None, int | None]]:
             return list(envi.utils.list.merged_iterators(iter(left), iter(right), compare=lambda a, b: (a > b) - (a < b)))
 
         self.assertEqual(merged([], []), [])

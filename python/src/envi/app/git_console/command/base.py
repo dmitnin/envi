@@ -1,10 +1,11 @@
 from envi.app.git_console.colors import Colors
 from envi.app.git_console.config import Config
 from envi.app.git_console.context import Context
-from envi.shell import ShellLogCommandsGuard
+from envi.shell import Shell
 
 import re
 from abc import ABC, abstractmethod
+from contextlib import AbstractContextManager
 
 
 def print_shell_command(command: str) -> None:
@@ -35,8 +36,8 @@ class Command(ABC):
             raise ValueError(f"Argument '{arg_line}' is neither a file number nor a file path")
         return file_index
 
-    def _log_shell_commands(self) -> ShellLogCommandsGuard:
+    def _log_shell_commands(self) -> AbstractContextManager[None]:
         """
         While active, print each git command before it runs, if Config.LOG_SHELL_COMMANDS.
         """
-        return ShellLogCommandsGuard(log_func=print_shell_command if Config.LOG_SHELL_COMMANDS else None)
+        return Shell.log_commands(log_func=print_shell_command if Config.LOG_SHELL_COMMANDS else None)

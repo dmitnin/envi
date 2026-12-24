@@ -1,8 +1,12 @@
+# The OpenCV driver is optional: cv2 and numpy aren't in the venv, so pyright can't know their
+# types. Basic mode checks this file without the errors for each value of an unknown type.
+# pyright: basic
+
 from envi.app.image_cat.image.base import Image, ImageError
 from envi.type.color import Color
 
-import cv2
-import numpy
+import cv2  # pyright: ignore[reportMissingImports]
+import numpy  # pyright: ignore[reportMissingImports]
 from typing import Self, override
 
 

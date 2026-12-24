@@ -1,3 +1,4 @@
+from envi.term.color import TermColor
 from envi.term.colors import RESET
 from envi.utils.list import is_ordered
 
@@ -92,7 +93,7 @@ class Subsequence:
 
         return self
 
-    def colorize(self, source: str, color: str) -> str:
+    def colorize(self, source: str, color: TermColor | str) -> str:
         result = ""
 
         plain_begin = 0

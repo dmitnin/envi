@@ -1,21 +1,8 @@
 import re
 import subprocess
-from collections.abc import Callable
-
-
-class ShellLogCommandsGuard:
-    """While active, every command Shell.execute() runs is passed to log_func first."""
-
-    def __init__(self, log_func: Callable[[str], None]):
-        self._log_func = log_func
-
-    def __enter__(self) -> "ShellLogCommandsGuard":
-        Shell._log_commands_func = self._log_func
-        return self
-
-    def __exit__(self, exc_type, exc_value, traceback) -> bool:
-        Shell._log_commands_func = None
-        return False
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
+from typing import Literal, overload
 
 
 _SAFE_ARG_CHARS = ("-", "_", "=", ".", "/", ":", ",", "+", "%", "@", "^")
@@ -53,8 +40,33 @@ class Shell:
         return cls.quote(s)
 
     @classmethod
-    def log_commands(cls, log_func: Callable[[str], None]) -> ShellLogCommandsGuard:
-        return ShellLogCommandsGuard(log_func=log_func)
+    @contextmanager
+    def log_commands(cls, log_func: Callable[[str], None] | None) -> Generator[None]:
+        """
+        While active, every command execute() runs is passed to log_func first; None logs nothing.
+        The logging that was set before is restored at the end.
+        """
+        previous_log_func = cls._log_commands_func
+        cls._log_commands_func = log_func
+        try:
+            yield
+        finally:
+            cls._log_commands_func = previous_log_func
+
+    @overload
+    @classmethod
+    def execute(cls,
+                command: str | list[str],
+                env: dict[str, str] | None = None,
+                *,
+                capture_output: Literal[True]) -> str: ...
+
+    @overload
+    @classmethod
+    def execute(cls,
+                command: str | list[str],
+                env: dict[str, str] | None = None,
+                capture_output: Literal[False] = False) -> None: ...
 
     @classmethod
     def execute(cls,

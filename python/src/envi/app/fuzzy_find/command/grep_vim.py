@@ -1,5 +1,7 @@
 from envi.app.fuzzy_find.command.grep import CommandGrep
 from envi.app.fuzzy_find.command.utils import choose_option, run_vim
+from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
+from envi.app.fuzzy_find.grep.file_grepper import MatchedLine
 from envi.term.colors import BOLD
 
 import os
@@ -25,13 +27,13 @@ class CommandGrepVim(CommandGrep):
         MAX_RESULTS = 9
         MAX_LINES = 3
 
-        grepped_files = []
+        grepped_files: list[tuple[MatchedFilePath, list[MatchedLine]]] = []
         for matched_file in matched_files:
-            file_path = self.scan_dir_prefix + matched_file.file_path
-            if os.path.isdir(file_path):
+            path = self.scan_dir_prefix + matched_file.file_path
+            if os.path.isdir(path):
                 continue
 
-            matched_lines = file_grepper.execute(file_path, max_lines=MAX_LINES)
+            matched_lines = file_grepper.execute(path, max_lines=MAX_LINES)
             if len(matched_lines) == 0:
                 continue
 

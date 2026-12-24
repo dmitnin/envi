@@ -1,5 +1,6 @@
 from envi.app.fuzzy_find.algorithm import split_by_regex_matches
 from envi.shell import Shell
+from envi.term.color import TermColor
 from envi.term.colors import RESET
 
 import re
@@ -8,11 +9,11 @@ from dataclasses import dataclass
 
 @dataclass
 class GrepColorizerPalette:
-    color_file_path: str | None = None
-    color_colon:     str | None = None
-    color_line_no:   str | None = None
-    color_matched:   str | None = None
-    color_matched2:  str | None = None  # Where two or more patterns match
+    color_file_path: TermColor | str | None = None
+    color_colon:     TermColor | str | None = None
+    color_line_no:   TermColor | str | None = None
+    color_matched:   TermColor | str | None = None
+    color_matched2:  TermColor | str | None = None  # Where two or more patterns match
 
     @classmethod
     def standard_grep_palette(cls) -> "GrepColorizerPalette":
@@ -80,7 +81,7 @@ class GrepColorizer:
 
         return result
 
-    def _colorized(self, value: str, color: str | None) -> str:
+    def _colorized(self, value: str, color: TermColor | str | None) -> str:
         if color is None:
             return value
         else:

@@ -66,7 +66,7 @@ def find_source_files(path: str) -> list[str]:
     if os.path.isfile(path):
         return [path]
 
-    file_paths = []
+    file_paths: list[str] = []
     for dir_path, _, file_names in os.walk(path):
         for file_name in file_names:
             if CPP_SOURCE_FILE_RE.search(file_name):

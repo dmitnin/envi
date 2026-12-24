@@ -4,7 +4,7 @@ from envi.args.completer.file import CompleterFile
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, ClassVar, override
+from typing import Any, ClassVar, cast, override
 
 
 # The first line of completions that are file paths: the bash side then quotes them as file names.
@@ -138,7 +138,11 @@ class ArgumentTypeSelect(ArgumentType):
                     raise ValueError(f"Duplicate choice {name!r}")
                 seen_names.add(name)
 
-            value, desc = mapped if isinstance(mapped, tuple) else (mapped, None)
+            # A choice maps to its value, or to a pair (value, description)
+            if isinstance(mapped, tuple):
+                value, desc = cast(tuple[Any, str | None], mapped)
+            else:
+                value, desc = mapped, None
 
             self._choices.append(
                 ArgumentTypeSelect.Choice(

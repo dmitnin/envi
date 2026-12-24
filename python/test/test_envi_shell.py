@@ -4,6 +4,17 @@ import os
 import subprocess
 import tempfile
 import unittest
+from typing import TypedDict
+
+
+class ShellCase(TypedDict):
+    file: str        # A file name to create
+    find: list[str]  # What `find .` lists then
+    ls:   list[str]  # What `ls -1` lists then
+
+
+class ShellQuotedCase(ShellCase):
+    arg: str         # Shell.arg(file)
 
 
 class TestShell(unittest.TestCase):
@@ -26,7 +37,7 @@ class TestShell(unittest.TestCase):
         return result
 
     def test_shell_arg_no_escaping(self):
-        CASES = [
+        CASES: list[ShellCase] = [
             { "file": "a", "find": [".", "./a"], "ls": ["a"] },
             { "file": "z", "find": [".", "./z"], "ls": ["z"] },
             { "file": "A", "find": [".", "./A"], "ls": ["A"] },
@@ -58,10 +69,10 @@ class TestShell(unittest.TestCase):
             self.assertEqual(Shell.arg(file), file)
 
             self._mkpath(file)
-            self._execute(f"echo TestShell > {file}", capture_output=False)
+            self._execute(f"echo TestShell > {file}")
             self.assertEqual(self._find_in_current_dir(), case["find"])
             self.assertEqual(self._ls_in_current_dir(), case["ls"])
-            self._execute(f"rm {file}", capture_output=False)
+            self._execute(f"rm {file}")
             self._rmpath(file)
 
     def test_shell_arg_quoted(self):
@@ -71,7 +82,7 @@ class TestShell(unittest.TestCase):
         # The quoting in the terminal is a feature of the shell (or its integrated tools, like ls),
         # and it's not part of the actual output of the ls command.
 
-        CASES = [
+        CASES: list[ShellQuotedCase] = [
             { "file": "*", "find": [".", "./*"], "ls": ["*"], "arg": "'*'" },
             { "file": "?", "find": [".", "./?"], "ls": ["?"], "arg": "'?'" },
             { "file": "[", "find": [".", "./["], "ls": ["["], "arg": "'['" },
@@ -109,16 +120,16 @@ class TestShell(unittest.TestCase):
             self.assertEqual(Shell.arg(file_path), case["arg"])
 
             self._mkpath(file_path)
-            self._execute(f"echo TestShell > {Shell.arg(file_path)}", capture_output=False)
+            self._execute(f"echo TestShell > {Shell.arg(file_path)}")
             self.assertEqual(self._find_in_current_dir(), case["find"])
             self.assertEqual(self._ls_in_current_dir(), case["ls"])
-            self._execute(f"rm {Shell.arg(file_path)}", capture_output=False)
+            self._execute(f"rm {Shell.arg(file_path)}")
             self._rmpath(file_path)
 
     def _mkpath(self, file_path: str) -> None:
         if "/" in file_path:
             file_dir = file_path[:file_path.rfind("/")]
-            self._execute(f"mkdir -p {file_dir}", capture_output=False)
+            self._execute(f"mkdir -p {file_dir}")
 
     def _rmpath(self, file_path: str) -> None:
         if "/" in file_path:
@@ -130,10 +141,11 @@ class TestShell(unittest.TestCase):
                     self._execute(f"rmdir {file_path}")
 
     # Raw execute method (`command` as-is)
-    def _execute(self, command: str, capture_output: bool = True) -> str | None:
+    def _execute(self, command: str) -> str:
+        """Runs command, checks that it succeeds, and returns its stdout."""
         result = subprocess.run(command, shell=True, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, msg=f"{command}\n{result.stderr}")
-        return result.stdout if capture_output else None
+        return result.stdout
 
 
 if __name__ == "__main__":  # pragma: no cover

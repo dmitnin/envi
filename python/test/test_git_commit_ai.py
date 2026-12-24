@@ -14,6 +14,8 @@ def claude_answer(stdout: str, returncode: int = 0, stderr: str = "") -> subproc
 
 
 class TestGitCommitAi(GitRepoTestCase):
+    # The arguments of the last `claude` call, set by run_main()
+    claude_call: tuple[list[str], dict[str, object]]
 
     def setUp(self) -> None:
         super().setUp()

@@ -48,7 +48,8 @@ class TestImageCat(unittest.TestCase):
             try:
                 code = main(list(args))
             except SystemExit as e:
-                code = e.code
+                # The exit status Python gives: None is 0, a message is 1
+                code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
         return (code, stdout.getvalue(), stderr.getvalue())
 
     def image_lines(self, output: str) -> list[str]:

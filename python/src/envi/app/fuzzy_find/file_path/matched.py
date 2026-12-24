@@ -1,4 +1,5 @@
 from envi.app.fuzzy_find.algorithm import Subsequence
+from envi.term.color import TermColor
 
 
 class MatchedFilePath:
@@ -55,5 +56,5 @@ class MatchedFilePath:
     def distance(self) -> tuple[int, int]:
         return self._distance
 
-    def colorized_file_path(self, color: str) -> str:
+    def colorized_file_path(self, color: TermColor | str) -> str:
         return self.subsequence.colorize(source=self.file_path, color=color)

@@ -5,12 +5,12 @@ import os
 import subprocess
 import tempfile
 import unittest
-from collections.abc import Iterator
+from collections.abc import Generator
 from unittest import mock
 
 
 @contextlib.contextmanager
-def silence_fd(fd: int) -> Iterator[None]:
+def silence_fd(fd: int) -> Generator[None]:
     """Send a file descriptor to /dev/null, e.g. for the output of subprocesses."""
     saved = os.dup(fd)
     with open(os.devnull, "w") as devnull:

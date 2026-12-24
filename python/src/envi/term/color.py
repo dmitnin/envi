@@ -1,5 +1,6 @@
 import re
 from enum import Enum
+from typing import overload
 
 
 class TermColorLayer(Enum):
@@ -27,7 +28,12 @@ class TermColor:
     def __str__(self) -> str:
         return self.value
 
-    def __add__(self, other: object) -> "TermColor | str":
+    @overload
+    def __add__(self, other: "TermColor | None") -> "TermColor": ...
+    @overload
+    def __add__(self, other: str) -> str: ...
+
+    def __add__(self, other: "TermColor | str | None") -> "TermColor | str":
         """TermColor + TermColor is a TermColor, TermColor + str a str; None adds nothing."""
         if isinstance(other, TermColor):
             return TermColor(value=f"{self}{other}")
@@ -38,7 +44,12 @@ class TermColor:
         else:
             return NotImplemented
 
-    def __radd__(self, other: object) -> "TermColor | str":
+    @overload
+    def __radd__(self, other: "TermColor | None") -> "TermColor": ...
+    @overload
+    def __radd__(self, other: str) -> str: ...
+
+    def __radd__(self, other: "TermColor | str | None") -> "TermColor | str":
         if isinstance(other, TermColor):
             return TermColor(value=f"{other}{self}")
         elif isinstance(other, str):

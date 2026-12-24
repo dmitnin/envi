@@ -134,7 +134,7 @@ class TestFind(FuzzyFindTestCase):
 
         def found(command_class: type[CommandFind] | type[CommandVim]) -> list[str]:
             command = command_class(config=config, args=args, words=[], after_separator=None)
-            return [matched.file_path for matched in command._scan_and_match()]
+            return [matched.file_path for matched in command._scan_and_match()]  # pyright: ignore[reportPrivateUsage]
 
         self.assertIn("docs/logo.png", found(CommandFind))
         self.assertIn("lib/python", found(CommandFind))
@@ -272,7 +272,7 @@ class TestScanCache(FuzzyFindTestCase):
 
     def test_key_has_device_and_inode(self) -> None:
         cache = DirectoryScanCache(os.path.join(self.dir, "cache"), None, None, None)
-        name = cache._get_cache_file_name(DirectoryScanInput(dir_path=self.dir, skip_subdirs=[]))
+        name = cache._get_cache_file_name(DirectoryScanInput(dir_path=self.dir, skip_subdirs=[]))  # pyright: ignore[reportPrivateUsage]
         st = os.stat(self.dir)
         self.assertTrue(name.startswith(f"{st.st_dev}-{st.st_ino}-"), name)
 
@@ -281,7 +281,11 @@ class TestScanProgress(FuzzyFindTestCase):
 
     def test_scanner_reports_each_directory(self) -> None:
         calls: list[tuple[str, int, int]] = []
-        DirectoryScanner(on_progress=lambda *call: calls.append(call)).scan(
+
+        def on_progress(dir_path: str, scanned_count: int, found_count: int) -> None:
+            calls.append((dir_path, scanned_count, found_count))
+
+        DirectoryScanner(on_progress=on_progress).scan(
             scan_input=DirectoryScanInput(dir_path=".", skip_subdirs=[".git"]),
         )
         # Each directory once, before it's listed; its subdirectories are found before any is scanned.
