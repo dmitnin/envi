@@ -3,6 +3,7 @@ from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_filter import DirectoryScanFilter
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
+from envi.app.fuzzy_find.directory.scan_result import DirectoryScanResult
 from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
 from envi.app.fuzzy_find.error import FuzzyFindError
 from envi.app.fuzzy_find.file_classes import GIT_FILE_CLASS, looks_like_file_class
@@ -34,8 +35,7 @@ class Command(ABC):
         self._scan_dir_path: str | None = None
         self._scan_pattern: str | None = None
         self._parse_arguments(words, after_separator)
-        self._with_files = config.with_files
-        self._with_subdirs = config.with_subdirs
+        with_files = config.with_files
         self._file_name_only = False
 
         if self._scan_pattern is not None:
@@ -47,10 +47,18 @@ class Command(ABC):
             # "pattern/" - match only subdirs
             if self._scan_pattern.endswith("/"):
                 self._scan_pattern = self._scan_pattern.rstrip("/")
-                self._with_files = False
+                with_files = False
 
             if self._scan_pattern == "":
                 self._scan_pattern = None
+
+        # Built last: "pattern/" above turns files off.
+        self._scan_filter = DirectoryScanFilter(
+            with_files=with_files,
+            with_subdirs=config.with_subdirs,
+            exclude_regexes=config.exclude_regexes,
+            include_regexes=config.include_regexes,
+        )
 
         self._chrono_stats = ChronoStats()
 
@@ -81,14 +89,6 @@ class Command(ABC):
         return self._scan_pattern or Command.DEFAULT_SCAN_PATTERN
 
     @property
-    def with_files(self) -> bool:
-        return self._with_files
-
-    @property
-    def with_subdirs(self) -> bool:
-        return self._with_subdirs
-
-    @property
     def file_name_only(self) -> bool:
         return self._file_name_only
 
@@ -113,14 +113,6 @@ class Command(ABC):
         By default, parse 0, 1 or 2 arguments to get (scan_dir_path, scan_pattern)
         """
         self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words + (after_separator or []), self.name)
-
-    def _build_scan_filter(self) -> DirectoryScanFilter:
-        return DirectoryScanFilter(
-            with_files=self.with_files,
-            with_subdirs=self.with_subdirs,
-            exclude_regexes=self.config.exclude_regexes,
-            include_regexes=self.config.include_regexes,
-        )
 
     def _scan_directory(self) -> list[str]:
         if not os.path.isdir(self.scan_dir_path):
@@ -149,13 +141,7 @@ class Command(ABC):
         scan_result, is_scan_cached = directory_scanner.scan(scan_input=scan_input)
         self.chrono_stats.finish(str(scan_result.total_count) + (" cached" if is_scan_cached else ""))
 
-        scan_filter = self._build_scan_filter()
-
-        self.chrono_stats.start("Filter file paths")
-        file_paths = scan_filter.apply(scan_result=scan_result)
-        self.chrono_stats.finish(str(len(file_paths)))
-
-        return file_paths
+        return self._filter_scan_result(scan_result)
 
     def _scan_git_files(self) -> list[str]:
         """
@@ -168,10 +154,11 @@ class Command(ABC):
         scan_result = GitFileScanner().scan(dir_path=self.scan_dir_path)
         self.chrono_stats.finish(scan_result.total_count)
 
-        scan_filter = self._build_scan_filter()
+        return self._filter_scan_result(scan_result)
 
+    def _filter_scan_result(self, scan_result: DirectoryScanResult) -> list[str]:
         self.chrono_stats.start("Filter file paths")
-        file_paths = scan_filter.apply(scan_result=scan_result)
+        file_paths = self._scan_filter.apply(scan_result=scan_result)
         self.chrono_stats.finish(len(file_paths))
 
         return file_paths

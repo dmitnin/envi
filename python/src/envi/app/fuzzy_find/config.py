@@ -44,7 +44,8 @@ class Config:
         elif args.directories:
             self.with_files = False
 
-        if args.text:
+        # Text files: no subdirectories, as with --files.
+        if args.text or requires_text:
             self.with_subdirs = False
 
         self.is_output_piped = not sys.stdout.isatty()

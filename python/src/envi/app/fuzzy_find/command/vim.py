@@ -12,11 +12,6 @@ class CommandVim(Command):
     def name(self) -> str:
         return "vim"
 
-    @property
-    @override
-    def with_subdirs(self) -> bool:
-        return False
-
     @classmethod
     @override
     def requires_text(cls) -> bool:
