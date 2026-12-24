@@ -1,14 +1,17 @@
 from envi.app.fuzzy_find.algorithm import Subsequence, find_shortest_subsequence, split_by_regex_matches
 from envi.app.fuzzy_find.command.find import CommandFind
 from envi.app.fuzzy_find.command.replace import CommandReplace
-from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.command.scan_arguments import ScanArguments
+from envi.app.fuzzy_find.command.scan_pattern.fuzzy import ScanPatternFuzzy
+from envi.app.fuzzy_find.command.scan_pattern.regex import ScanPatternRegex
 from envi.app.fuzzy_find.command.vim import CommandVim
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.directory.scan_progress import DirectoryScanProgress
 from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
-from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
+from envi.app.fuzzy_find.file_path.matcher_fuzzy import FilePathMatcherFuzzy
 from envi.app.fuzzy_find.grep.options import GrepOptions
 from envi.app.fuzzy_find.grep.pattern import GrepPattern
 from envi.app.fuzzy_find.main import build_argument_parser, format_size, main
@@ -28,10 +31,11 @@ from unittest import mock
 
 _ESCAPE = re.compile(r"\033\[[0-9;]*m")
 
-# No user's settings: no cache, nothing skipped, no debug output.
 PYTHON_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUZZY_FIND_PATH = os.path.join(PYTHON_DIR, "fuzzy_find.py")
 PYTHON_PATH = os.pathsep.join([PYTHON_DIR, os.path.join(PYTHON_DIR, "src")])
+
+# No user's settings: no cache, nothing skipped, no debug output.
 _CLEAN_ENV = {name: value for name, value in os.environ.items() if not name.startswith("ENVI_FFIND_")}
 
 
@@ -140,7 +144,7 @@ class TestFind(FuzzyFindTestCase):
         self.write("docs/README.md", "")
         self.assertEqual(self.lines("argp"), ["./lib/python/envi/arg_parser.py"])
         self.assertEqual(self.lines("ArgP"), [])                          # Uppercase: case-sensitive
-        self.assertIn("Unknown file class", self.run_ff("READ")[2])        # All uppercase: a file class
+        self.assertEqual(self.lines("READ"), ["./docs/README.md"])           # Not a file class: fuzzy
         self.assertEqual(self.lines("RMd"), ["./docs/README.md"])
         self.assertEqual(self.lines("readm"), ["./docs/README.md", "./docs/readme.md"])
         self.assertEqual(self.lines("*.MD"), [])
@@ -177,16 +181,38 @@ class TestFind(FuzzyFindTestCase):
             self.assertEqual(self.lines("-f"), ["./docs/readme.md", "./src/app/main.py"])
             self.assertIn("./.git/config", self.lines("-f", "--all"))
 
+    def test_many_patterns(self) -> None:
+        self.write("lib/python/envi/test_arg_parser.py", "")
+        self.write("lib/python/envi/arg_parser.md", "")
+        # All must match, in any order, with DIR anywhere.
+        self.assertEqual(self.lines("arg", "PY", "lib"), ["lib/python/envi/arg_parser.py", "lib/python/envi/test_arg_parser.py"])
+        self.assertEqual(self.lines("lib", "test", "arg"), ["lib/python/envi/test_arg_parser.py"])
+        self.assertEqual(self.lines("arg", "*.md"), ["./lib/python/envi/arg_parser.md"])
+        self.assertEqual(self.lines("PY", "test_*"), ["./lib/python/envi/test_arg_parser.py"])
+        self.assertEqual(self.lines("PY", "*.md"), [])
+        self.assertEqual(self.lines("x", "y"), [])
+        # Each fuzzy pattern with its own marks and case.
+        self.assertEqual(self.lines("/test", "envi"), ["./lib/python/envi/test_arg_parser.py"])
+        self.assertEqual(self.lines("-f", "python", "envi"), [])  # Neither reaches a file name
+        self.assertEqual(self.lines("Arg", "py"), [])
+        self.assertEqual(self.lines("py/", "lib"), ["lib/python/"])
+        # The best match of both patterns first; all their characters highlighted.
+        self.assertEqual(self.lines("ap", "envi")[:2], ["./lib/python/envi/arg_parser.md", "./lib/python/envi/arg_parser.py"])
+        path = "envi/test_arg_parser.py"
+        matches = [FilePathMatcherFuzzy(pattern).try_match(path) for pattern in ("tes", "py")]
+        combined = MatchedFilePath.combined([match for match in matches if match is not None])
+        self.assertEqual(combined.colorized_file_path(color="<"), "envi/<tes\033[0mt_arg_parser.<py\033[0m")
+        self.assertEqual(combined.distance, (2, 3))
+
     def test_errors(self) -> None:
         # Wrong arguments: exit code 2, the command's usage only.
-        self.assertEqual(self.run_ff("x", "y"), (2, "", (
-            "fuzzy_find: Neither 'x' nor 'y' is a directory\n"
-            "Arguments: [DIR] [PATTERN]\n"
+        self.assertEqual(self.run_ff("-c", "replace", "a"), (2, "", (
+            "fuzzy_find: Command `replace` requires at least two arguments (match and replacement)\n"
+            "Arguments: [DIR] [PATTERN...] MATCH REPLACEMENT\n"
+            "           [DIR] [PATTERN...] -- MATCH REPLACEMENT\n"
             "Try 'fuzzy_find --help'.\n"
         )))
-        self.assertEqual(self.run_ff("a", "b", "c")[0], 2)
         self.assertEqual(self.run_ff("-f", "-d")[0], 1)
-        self.assertEqual(self.run_ff("NOSUCHCLASS")[2], "fuzzy_find: Unknown file class 'NOSUCHCLASS'\n")
         with mock.patch.dict(os.environ, {"ENVI_FFIND_CACHE_MIN_ENTRIES": "many"}):
             self.assertIn("Integer is expected", self.run_ff()[2])
 
@@ -197,10 +223,9 @@ class TestFind(FuzzyFindTestCase):
     def test_help(self) -> None:
         rc, out, _ = self.run_ff("--help")
         self.assertEqual(rc, 0)
-        self.assertIn("grep, grepvim  GREP_PATTERN [DIR] [PATTERN]", out)
+        self.assertIn("  grep, grepvim  GREP_PATTERN [DIR] [PATTERN...]\n                 [DIR] [PATTERN...] -- GREP_PATTERN...\n", out)
         self.assertIn("File classes: CPP, PY|PYTHON, ", out)
-        self.assertIn("  find, vim      [DIR] [PATTERN]\n", out)
-        self.assertIn("  grep, grepvim  GREP_PATTERN [DIR] [PATTERN], or", out)
+        self.assertIn("  find, vim      [DIR] [PATTERN...]\n", out)
 
     def test_complete_after_alias_words(self) -> None:
         # As the ff alias calls it: "-c find" first, then --COMPLETE.
@@ -322,11 +347,13 @@ class TestGrep(FuzzyFindTestCase):
     def test_errors(self) -> None:
         self.assertEqual(self.run_ff("-c", "grep")[2], (
             "fuzzy_find: Command `grep` requires at least one argument\n"
-            "Arguments: GREP_PATTERN [DIR] [PATTERN], or [DIR] [PATTERN] -- GREP_PATTERN...\n"
+            "Arguments: GREP_PATTERN [DIR] [PATTERN...]\n"
+            "           [DIR] [PATTERN...] -- GREP_PATTERN...\n"
             "Try 'fuzzy_find --help'.\n"
         ))
         self.assertIn("requires at least one grep pattern", self.run_ff("-c", "grep", "--")[2])
-        self.assertIn("Use -- to specify multiple grep patterns", self.run_ff("-c", "grep", "a", "b", "c", "d")[2])
+        # More words: more PATTERNs, not more grep patterns.
+        self.assertEqual(self.lines("-c", "grep", "class", "lib", "arg", "PY"), ["lib/python/envi/arg_parser.py:2:class ArgParser:"])
 
     def test_grepvim_quit(self) -> None:
         # Two files match: the question comes, "q" quits without running vim.
@@ -342,7 +369,7 @@ class TestGrep(FuzzyFindTestCase):
         subprocess.run.assert_called_once_with(["vim", "./lib/python/envi/arg_parser.py", "+2"])
 
 
-class TestVimAndTouch(FuzzyFindTestCase):
+class TestVim(FuzzyFindTestCase):
 
     def test_vim_choice(self) -> None:
         with mock.patch("envi.app.fuzzy_find.command.utils.subprocess") as subprocess:
@@ -359,20 +386,6 @@ class TestVimAndTouch(FuzzyFindTestCase):
             subprocess.run.reset_mock()
             self.assertEqual(self.run_ff("-c", "vim", "PY", stdin="")[0], 0)  # Ctrl+D
             subprocess.run.assert_not_called()
-
-    def test_touch_in_the_only_matching_dir(self) -> None:
-        rc, out, _ = self.run_ff("-c", "touch", "envi/new.py")
-        self.assertEqual((rc, out), (0, "$ touch ./lib/python/envi/new.py\n"))
-        self.assertTrue(os.path.isfile(os.path.join(self.dir, "lib/python/envi/new.py")))
-
-    def test_touch_arguments(self) -> None:
-        rc, out, _ = self.run_ff("-c", "touch", "lib", "envi", "x.py")
-        self.assertEqual(out, "$ touch lib/python/envi/x.py\n")
-        rc, out, _ = self.run_ff("-c", "touch", "--skip", ".git", "top.txt", stdin="3\n")
-        self.assertIn("1) ./docs/top.txt", out)
-        self.assertTrue(os.path.isfile(os.path.join(self.dir, "lib/python/top.txt")))
-        self.assertIn("No file name", self.run_ff("-c", "touch", "envi/")[2])
-        self.assertIn("requires at least one argument", self.run_ff("-c", "touch")[2])
 
 
 class TestReplace(FuzzyFindTestCase):
@@ -395,6 +408,16 @@ class TestReplace(FuzzyFindTestCase):
         self.assertEqual(self.read("src/app/run.sh"), "echo new\r\nnew again, new\r\n")
         self.assertTrue(os.stat(os.path.join(self.dir, "src/app/run.sh")).st_mode & stat.S_IXUSR)
         self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "src/app"))), ["main.py", "run.sh"])
+
+    def test_changing_parts_inverted(self) -> None:
+        self.write("src/app/main.py", "foo = foo(1)\n")
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout), mock.patch("sys.stdin", io.StringIO("n\n")):
+            main(["--color", "always", "-c", "replace", "src", "foo", "bazz"])
+
+        R, G, I, X = "\033[31m", "\033[32m", "\033[7m", "\033[0m"
+        self.assertIn(f"{R}     1 - {I}foo{X}{R} = {I}foo{X}{R}(1){X}\n", stdout.getvalue())
+        self.assertIn(f"{G}     1 + {I}bazz{X}{G} = {I}bazz{X}{G}(1){X}\n", stdout.getvalue())
 
     def test_nothing_changed_without_yes(self) -> None:
         for answer in ("", "\n", "n\n", "yep\n"):  # Ctrl+D, Enter, no, anything else
@@ -473,14 +496,38 @@ class TestGit(FuzzyFindTestCase):
 
 class TestParts(unittest.TestCase):
 
-    def test_split_dir_and_pattern(self) -> None:
-        with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(split_dir_and_pattern([], "find"), (None, None))
-            self.assertEqual(split_dir_and_pattern([d], "find"), (d, None))
-            self.assertEqual(split_dir_and_pattern(["p"], "find"), (None, "p"))
-            self.assertEqual(split_dir_and_pattern(["p", d], "find"), (d, "p"))
-            with self.assertRaises(FuzzyFindError):
-                split_dir_and_pattern([d, d, d], "find")
+    def test_scan_arguments(self) -> None:
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as d2:
+            scan_arguments = ScanArguments(["ua", d, "PY", "/test", d2, "*.py", "GIT", "READ"])
+            self.assertEqual(scan_arguments.dir_path, d)  # The first directory only
+            self.assertTrue(scan_arguments.from_git)
+            self.assertEqual(
+                [(type(pattern).__name__, pattern.text) for pattern in scan_arguments.patterns],
+                [("ScanPatternFuzzy", "ua"), ("ScanPatternRegex", "PY"), ("ScanPatternFuzzy", "test"),
+                 ("ScanPatternFuzzy", d2.strip("/")), ("ScanPatternRegex", "*.py"), ("ScanPatternFuzzy", "READ")],
+            )
+
+            # "/" is the root directory; once DIR is set, it's an empty pattern, left out.
+            scan_arguments = ScanArguments(["/", "/", "//"])
+            self.assertEqual((scan_arguments.dir_path, scan_arguments.patterns), ("/", []))
+
+    def test_scan_patterns(self) -> None:
+        fuzzy = ScanPatternFuzzy("/abc")
+        self.assertEqual((fuzzy.text, fuzzy.file_name_only, fuzzy.directories_only, fuzzy.ignore_case), ("abc", True, False, True))
+        fuzzy = ScanPatternFuzzy("Abc/")
+        self.assertEqual((fuzzy.text, fuzzy.file_name_only, fuzzy.directories_only, fuzzy.ignore_case), ("Abc", False, True, False))
+
+        regex = ScanPatternRegex("*.MD")
+        self.assertFalse(regex.ignore_case)
+        self.assertIsNone(regex.build_matcher().try_match("docs/readme.md"))
+        match = regex.build_matcher().try_match("docs/README.MD")
+        assert match is not None
+        self.assertEqual((match.subsequence.indexes, match.distance), (list(range(5, 14)), (0, 0)))  # The whole name, no rank
+
+        match = ScanPatternRegex("PY").build_matcher().try_match("src/app.py")
+        assert match is not None
+        self.assertEqual(match.subsequence.indexes, [7, 8, 9])  # Only what matched: ".py"
+        self.assertLess(regex.MATCH_COST, fuzzy.MATCH_COST)
 
     def test_utils(self) -> None:
         self.assertEqual(split_string("a::b:", ":"), ["a", "b"])
@@ -493,6 +540,7 @@ class TestParts(unittest.TestCase):
         assert subsequence is not None
         self.assertEqual(subsequence.indexes, [15, 16])
         self.assertEqual(Subsequence([1, 2, 4]).colorize("abcde", "<"), "a<bc\033[0md<e\033[0m")
+        self.assertEqual(Subsequence.combined([Subsequence([3, 5]), Subsequence([1, 3]), Subsequence()]).indexes, [1, 3, 5])
         with self.assertRaises(ValueError):
             Subsequence([2, 1])
 

@@ -2,8 +2,7 @@ from envi.app.fuzzy_find.algorithm import find_shortest_subsequence
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.file_path.matcher import FilePathMatcher
 
-from collections.abc import Callable
-from typing import Any, override
+from typing import override
 
 
 class FilePathMatcherFuzzy(FilePathMatcher):
@@ -11,21 +10,19 @@ class FilePathMatcherFuzzy(FilePathMatcher):
     Matches the characters of a pattern in order, ignoring case unless told
     otherwise, in the file name and then in more and more of the path's last
     components.
-    file_name_only tries the file name only. file_name_required rejects
-    matches that end before the file name.
+    file_name_only tries the file name only. A match may end before the file
+    name: whether it must reach the file name is for all patterns together.
     """
 
     def __init__(self,
                  pattern: str,
                  file_name_only: bool = False,
-                 file_name_required: bool = True,
                  ignore_case: bool = True):
         if len(pattern) == 0:
             raise ValueError("Empty pattern")
 
         self._pattern = pattern
         self._file_name_only = file_name_only
-        self._file_name_required = file_name_required
         self._ignore_case = ignore_case
 
     @override
@@ -68,11 +65,6 @@ class FilePathMatcherFuzzy(FilePathMatcher):
             )
 
             if subsequence is not None:
-                # Exit the loop if the last component (file name) didn't contribute to the match (only subdirs matched),
-                # because file name in longer suffixes won't match either.
-                if self._file_name_required and subsequence.last_index < len(current_path) - len(components[-1]):
-                    break
-
                 return MatchedFilePath(
                     file_path=file_path,
                     component_count=i,
@@ -80,7 +72,3 @@ class FilePathMatcherFuzzy(FilePathMatcher):
                 )
 
         return None
-
-    @override
-    def sorted_key(self) -> Callable[[MatchedFilePath], Any]:
-        return lambda x: x.distance()

@@ -3,13 +3,13 @@ from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.file_path.matcher import FilePathMatcher
 
 import re
-from collections.abc import Callable
-from typing import Any, override
+from typing import override
 
 
 class FilePathMatcherRegex(FilePathMatcher):
     """
     Matches the file name, the last path component, against a regex, e.g. of a glob or a file class.
+    The match highlights the part of the file name that the regex matched, and doesn't rank: no components, distance (0, 0).
     """
 
     def __init__(self, regex: re.Pattern[str]):
@@ -20,18 +20,15 @@ class FilePathMatcherRegex(FilePathMatcher):
         if len(file_path) == 0:
             raise ValueError("Empty file_path")
 
-        # Try to match the rightmost path component only - only a file name
+        # The rightmost path component only: the file name.
         begin_index = file_path.rfind("/") + 1
-
-        if self._regex.search(file_path[begin_index:]):
-            return MatchedFilePath(
-                file_path=file_path,
-                component_count=1,
-                subsequence=Subsequence(indexes=list(range(begin_index, len(file_path)))),
-            )
-        else:
+        match = self._regex.search(file_path[begin_index:])
+        if match is None:
             return None
 
-    @override
-    def sorted_key(self) -> Callable[[MatchedFilePath], Any]:
-        return lambda x: x.file_path
+        return MatchedFilePath(
+            file_path       = file_path,
+            component_count = 0,
+            subsequence     = Subsequence(indexes=list(range(begin_index + match.start(), begin_index + match.end()))),
+            distance        = (0, 0),
+        )

@@ -53,7 +53,6 @@ class CommandGrepVim(CommandGrep):
         index = choose_option(
             options=[build_option(i) for i in range(count)],
             total_count=len(grepped_files),
-            allow_all=True,
         )
 
         def file_path(index: int) -> str:

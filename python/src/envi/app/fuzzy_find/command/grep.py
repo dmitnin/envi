@@ -1,5 +1,5 @@
 from envi.app.fuzzy_find.command.base import Command
-from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.command.scan_arguments import ScanArguments
 from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 from envi.app.fuzzy_find.grep.file_grepper import FileGrepper
 from envi.app.fuzzy_find.grep.options import GrepOptions
@@ -22,30 +22,28 @@ class CommandGrep(Command):
 
     @classmethod
     @override
-    def usage(cls) -> str:
-        return "GREP_PATTERN [DIR] [PATTERN], or [DIR] [PATTERN] -- GREP_PATTERN..."
+    def usage(cls) -> list[str]:
+        return ["GREP_PATTERN [DIR] [PATTERN...]", "[DIR] [PATTERN...] -- GREP_PATTERN..."]
 
     @override
-    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> None:
+    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> ScanArguments:
         """
-        [DIR] [PATTERN] -- GREP_PATTERN..., or GREP_PATTERN [DIR] [PATTERN]
-        with DIR and PATTERN in either order.
+        [DIR] [PATTERN...] -- GREP_PATTERN..., or GREP_PATTERN [DIR] [PATTERN...]
+        with DIR and PATTERNs in any order.
         """
         if after_separator is not None:
             if len(after_separator) == 0:
                 raise FuzzyFindArgumentError(f"Command `{self.name}` requires at least one grep pattern")
 
-            self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words, self.name)
             self._grep_patterns = after_separator
+            return ScanArguments(words)
 
         else:
             if len(words) == 0:
                 raise FuzzyFindArgumentError(f"Command `{self.name}` requires at least one argument")
-            if len(words) > 3:
-                raise FuzzyFindArgumentError(f"Too many arguments for command `{self.name}`: Use -- to specify multiple grep patterns")
 
             self._grep_patterns = [words[0]]
-            self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words[1:], self.name)
+            return ScanArguments(words[1:])
 
     def _build_file_grepper(self) -> FileGrepper:
         return FileGrepper(

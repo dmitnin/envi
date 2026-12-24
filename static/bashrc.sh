@@ -36,12 +36,11 @@ alias ff="set -f; $_ENVI_FUZZY_FIND -c find"
 alias ffind="set -f; $_ENVI_FUZZY_FIND -c find"
 alias vf="set -f; $_ENVI_FUZZY_FIND -c vim"
 alias vimf="set -f; $_ENVI_FUZZY_FIND -c vim"
-alias touchf="set -f; $_ENVI_FUZZY_FIND -c touch"
 alias grepf="set -f; $_ENVI_FUZZY_FIND -c grep"
 alias grepvim="set -f; $_ENVI_FUZZY_FIND -c grepvim"
 alias replacef="set -f; $_ENVI_FUZZY_FIND -c replace"
 if declare -F _envi_complete >/dev/null; then
-    complete -F _envi_complete ff ffind vf vimf touchf grepf grepvim replacef
+    complete -F _envi_complete ff ffind vf vimf grepf grepvim replacef
 fi
 unset _ENVI_FUZZY_FIND
 

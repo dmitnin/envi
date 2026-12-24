@@ -1,5 +1,5 @@
 from envi.app.fuzzy_find.error import FuzzyFindError
-from envi.app.fuzzy_find.file_classes import GIT_FILE_CLASS, get_file_class_regex, looks_like_file_class
+from envi.app.fuzzy_find.file_classes import FILE_CLASSES, GIT_FILE_CLASS, is_file_class
 from envi.app.fuzzy_find.globs import glob_to_regex_string
 
 import hashlib
@@ -13,12 +13,8 @@ def pattern_to_regex(pattern: str, ignore_case: bool = False) -> re.Pattern[str]
     if pattern == GIT_FILE_CLASS:
         raise FuzzyFindError(f"File class {GIT_FILE_CLASS} can only be a PATTERN, not in --include or --exclude")
 
-    if looks_like_file_class(pattern):
-        regex = get_file_class_regex(pattern)
-        if regex is None:
-            raise FuzzyFindError(f"Unknown file class '{pattern}'")
-
-        return regex
+    if is_file_class(pattern):
+        return FILE_CLASSES[pattern]
 
     return re.compile("^" + glob_to_regex_string(pattern) + "$", re.IGNORECASE if ignore_case else 0)
 

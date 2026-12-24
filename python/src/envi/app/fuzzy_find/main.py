@@ -1,6 +1,6 @@
 """
 fuzzy_find: find files by a fuzzy pattern, and print, open, grep or change
-them. Run through the aliases ff, vf, touchf, grepf, grepvim of static/bashrc.sh,
+them. Run through the aliases ff, vf, grepf, grepvim, replacef of static/bashrc.sh,
 each with its -c COMMAND. See TODO.md for ideas.
 """
 
@@ -35,15 +35,18 @@ SEPARATOR = "--"
 DESC = """\
 Find files by a fuzzy pattern, and print, open, grep or change them.
 
-Arguments of the commands, DIR and PATTERN in either order:
+Arguments of the commands, DIR and PATTERNs in any order:
 {usages}
 
-PATTERN, by default *; case-sensitive only if it has an uppercase letter:
+DIR: the first argument that is a directory, by default the current one.
+
+PATTERN: any number, all must match; case-sensitive only with an uppercase letter:
   abc    Fuzzy match, e.g. 'a/backup'
   /abc   Fuzzy match, file names only
   abc/   Fuzzy match, only directories
   *.py   Glob, matches file names only
   PY     A file class, see below
+At least one PATTERN must reach the file name; the others may match directories only.
 
 GREP_PATTERN:
   abc               Lines with abc; * and ? are globs
@@ -55,13 +58,17 @@ def commands_usage() -> str:
     """
     The table of the commands' arguments; commands with the same arguments share a line.
     """
-    names_by_usage: dict[str, list[str]] = {}
+    names_by_usage: dict[tuple[str, ...], list[str]] = {}
     for name, (command_class, _) in COMMANDS.items():
-        names_by_usage.setdefault(command_class.usage(), []).append(name)
+        names_by_usage.setdefault(tuple(command_class.usage()), []).append(name)
 
     names = {usage: ", ".join(names) for usage, names in names_by_usage.items()}
     width = max(len(n) for n in names.values())
-    return "\n".join(f"  {names[usage]:{width}}  {usage}" for usage in names_by_usage)
+    return "\n".join(
+        f"  {names[usage] if i == 0 else '':{width}}  {form}"
+            for usage in names_by_usage
+                for i, form in enumerate(usage)
+    )
 
 
 def build_argument_parser() -> ap.ArgumentParser:
@@ -181,7 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.flush()
     except FuzzyFindArgumentError as e:
         print(f"{PROGRAM}: {e}", file=sys.stderr)
-        print(f"Arguments: {command_class.usage()}", file=sys.stderr)
+        for i, form in enumerate(command_class.usage()):
+            print(f"{'Arguments:' if i == 0 else '':10} {form}", file=sys.stderr)
         print(f"Try '{PROGRAM} --help'.", file=sys.stderr)
         return EXIT_USAGE
     except BrokenPipeError:

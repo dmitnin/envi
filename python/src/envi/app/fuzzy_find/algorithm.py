@@ -76,6 +76,13 @@ class Subsequence:
 
         self._indexes.append(index)
 
+    @classmethod
+    def combined(cls, subsequences: list["Subsequence"]) -> "Subsequence":
+        """
+        All the indexes of the subsequences, each once, in order.
+        """
+        return cls(indexes=sorted({index for subsequence in subsequences for index in subsequence.indexes}))
+
     def shift(self, delta: int) -> "Subsequence":
         if delta < 0:
             raise ValueError(f"Cannot shift subsequence by negative delta={delta}")

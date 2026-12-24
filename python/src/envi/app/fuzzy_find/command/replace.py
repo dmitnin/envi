@@ -1,10 +1,11 @@
 from envi.app.fuzzy_find.command.base import Command
-from envi.app.fuzzy_find.command.utils import ask_yes_no, split_dir_and_pattern
+from envi.app.fuzzy_find.command.scan_arguments import ScanArguments
+from envi.app.fuzzy_find.command.utils import ask_yes_no
 from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.grep.file_grepper import FileGrepper
 from envi.app.fuzzy_find.grep.options import GrepOptions
-from envi.term.colors import BOLD, GREEN, RED, RESET
+from envi.term.colors import BOLD, GREEN, RED, RESET, REVERSE
 from envi.term.status_line import StatusLine
 
 import os
@@ -34,30 +35,28 @@ class CommandReplace(Command):
 
     @classmethod
     @override
-    def usage(cls) -> str:
-        return "[DIR] [PATTERN] MATCH REPLACEMENT, or [DIR] [PATTERN] -- MATCH REPLACEMENT"
+    def usage(cls) -> list[str]:
+        return ["[DIR] [PATTERN...] MATCH REPLACEMENT", "[DIR] [PATTERN...] -- MATCH REPLACEMENT"]
 
     @override
-    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> None:
+    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> ScanArguments:
         """
-        [DIR] [PATTERN] -- MATCH REPLACEMENT, or [DIR] [PATTERN] MATCH REPLACEMENT
-        with DIR and PATTERN in either order.
+        [DIR] [PATTERN...] -- MATCH REPLACEMENT, or [DIR] [PATTERN...] MATCH REPLACEMENT
+        with DIR and PATTERNs in any order.
         """
         if after_separator is not None:
             if len(after_separator) != 2:
                 raise FuzzyFindArgumentError(f"Command `{self.name}` requires a match and a replacement string")
 
-            self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words, self.name)
             self._string_match, self._string_replace = after_separator
+            return ScanArguments(words)
 
         else:
             if len(words) < 2:
                 raise FuzzyFindArgumentError(f"Command `{self.name}` requires at least two arguments (match and replacement)")
-            if len(words) > 4:
-                raise FuzzyFindArgumentError(f"Too many arguments for command `{self.name}`")
 
             self._string_match, self._string_replace = words[-2:]
-            self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words[:-2], self.name)
+            return ScanArguments(words[:-2])
 
     @override
     def execute(self) -> None:
@@ -121,14 +120,27 @@ class CommandReplace(Command):
         return file_changes
 
     def _print_changes(self, file_changes: dict[str, list[LineChange]]) -> None:
-        def colored(color: str, text: str) -> str:
-            return f"{color}{text}{RESET}" if self.config.colorize_output else text
-
         for file_path, changes in file_changes.items():
-            print(colored(BOLD, file_path))
+            if self.config.colorize_output:
+                print(f"{BOLD}{file_path}{RESET}")
+            else:
+                print(file_path)
+
             for change in changes:
-                print(colored(RED,   f"{change.line_no:6} - {change.old_line}"))
-                print(colored(GREEN, f"{change.line_no:6} + {change.new_line}"))
+                if self.config.colorize_output:
+                    # The line in its color, the changing parts inverted. Between the matches: the line's
+                    # text as it is in both, old and new.
+                    parts = change.old_line.split(self._string_match)
+                    def colored(color: str, sign: str, changing: str) -> str:
+                        inverted = f"{REVERSE}{changing}{RESET}{color}"
+                        return f"{color}{change.line_no:6} {sign} {inverted.join(parts)}{RESET}"
+
+                    print(colored(RED, "-", self._string_match))
+                    print(colored(GREEN, "+", self._string_replace))
+                else:
+                    print(f"{change.line_no:6} - {change.old_line}")
+                    print(f"{change.line_no:6} + {change.new_line}")
+
             print()
 
     @staticmethod

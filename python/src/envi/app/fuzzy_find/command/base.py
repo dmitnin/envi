@@ -1,4 +1,5 @@
-from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.algorithm import Subsequence
+from envi.app.fuzzy_find.command.scan_arguments import ScanArguments
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_filter import DirectoryScanFilter
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
@@ -6,25 +7,18 @@ from envi.app.fuzzy_find.directory.scan_progress import DirectoryScanProgress
 from envi.app.fuzzy_find.directory.scan_result import DirectoryScanResult
 from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
 from envi.app.fuzzy_find.error import FuzzyFindError
-from envi.app.fuzzy_find.file_classes import GIT_FILE_CLASS, looks_like_file_class
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
-from envi.app.fuzzy_find.file_path.matcher import FilePathMatcher
-from envi.app.fuzzy_find.file_path.matcher_fuzzy import FilePathMatcherFuzzy
-from envi.app.fuzzy_find.file_path.matcher_regex import FilePathMatcherRegex
 from envi.app.fuzzy_find.git_file.scanner import GitFileScanner
-from envi.app.fuzzy_find.globs import looks_like_glob
 from envi.app.fuzzy_find.utils import normalize_dir_path, pattern_to_regex
 from envi.chrono_stats import ChronoStats
 
 import os
-import re
 from abc import ABC, abstractmethod
 from types import SimpleNamespace
 
 
 class Command(ABC):
     DEFAULT_SCAN_DIR_PATH = "."
-    DEFAULT_SCAN_PATTERN = "*"
 
     def __init__(self, config: Config, args: SimpleNamespace, words: list[str], after_separator: list[str] | None):
         """
@@ -32,32 +26,16 @@ class Command(ABC):
         """
         self._config = config
         self._options = args
-        self._scan_dir_path: str | None = None
-        self._scan_pattern: str | None = None
-        self._parse_arguments(words, after_separator)
-        with_files = config.with_files
-        self._file_name_only = False
-
-        if self._scan_pattern is not None:
-            # "/pattern" - match file_name_only=True
-            if self._scan_pattern.startswith("/"):
-                self._scan_pattern = self._scan_pattern.lstrip("/")
-                self._file_name_only = True
-
-            # "pattern/" - match only subdirs
-            if self._scan_pattern.endswith("/"):
-                self._scan_pattern = self._scan_pattern.rstrip("/")
-                with_files = False
-
-            if self._scan_pattern == "":
-                self._scan_pattern = None
+        self._scan_arguments = self._parse_arguments(words, after_separator)
 
         # Text files: no subdirectories and no binary files, by --text or by the command's own need.
         text_only = config.text or self.requires_text()
 
-        # Built last: "pattern/" above turns files off.
+        # After the arguments: a pattern like "abc/" turns files off.
+        directories_only = any(pattern.directories_only for pattern in self._scan_arguments.patterns)
+
         self._scan_filter = DirectoryScanFilter(
-            with_files      = with_files,
+            with_files      = config.with_files and not directories_only,
             with_subdirs    = config.with_subdirs and not text_only,
             exclude_regexes = config.exclude_regexes + ([pattern_to_regex("BIN")] if text_only else []),
             include_regexes = config.include_regexes,
@@ -80,31 +58,21 @@ class Command(ABC):
 
     @property
     def scan_dir_path(self) -> str:
-        return normalize_dir_path(self._scan_dir_path or Command.DEFAULT_SCAN_DIR_PATH)
+        return normalize_dir_path(self._scan_arguments.dir_path or Command.DEFAULT_SCAN_DIR_PATH)
 
     @property
     def scan_dir_prefix(self) -> str:
-        """scan_dir_path with a trailing slash, to put before a found path."""
+        """
+        scan_dir_path with a trailing slash, to put before a found path.
+        """
         return self.scan_dir_path if self.scan_dir_path.endswith("/") else self.scan_dir_path + "/"
 
-    @property
-    def scan_pattern(self) -> str:
-        return self._scan_pattern or Command.DEFAULT_SCAN_PATTERN
-
-    @property
-    def file_name_only(self) -> bool:
-        return self._file_name_only
-
-    @property
-    def file_name_required(self) -> bool:
-        return True
-
     @classmethod
-    def usage(cls) -> str:
+    def usage(cls) -> list[str]:
         """
         The forms of the command's arguments, for help and argument errors.
         """
-        return "[DIR] [PATTERN]"
+        return ["[DIR] [PATTERN...]"]
 
     @classmethod
     def requires_text(cls) -> bool:
@@ -121,11 +89,11 @@ class Command(ABC):
     def execute(self) -> None:
         ...
 
-    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> None:
+    def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> ScanArguments:
         """
-        By default, parse 0, 1 or 2 arguments to get (scan_dir_path, scan_pattern)
+        By default, the words are DIR and PATTERNs, see ScanArguments.
         """
-        self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words + (after_separator or []), self.name)
+        return ScanArguments(words + (after_separator or []))
 
     def _scan_directory(self) -> list[str]:
         if not os.path.isdir(self.scan_dir_path):
@@ -179,38 +147,61 @@ class Command(ABC):
         return file_paths
 
     def _match_file_paths(self, file_paths: list[str]) -> list[MatchedFilePath]:
-        matcher = self._build_file_path_matcher()
-
+        """
+        The paths that match all patterns, best first: by how well the fuzzy patterns match, else in path order.
+        """
         self.chrono_stats.start("Pattern match")
-        matched_file_paths = matcher.match(file_paths=file_paths)
+
+        patterns = sorted(self._scan_arguments.patterns, key=lambda pattern: pattern.MATCH_COST)
+        matchers = [pattern.build_matcher() for pattern in patterns]
+
+        matched_file_paths: list[MatchedFilePath] = []
+        for path in file_paths:
+            matches: list[MatchedFilePath] = []
+            for matcher in matchers:
+                match = matcher.try_match(path)
+                if match is None:
+                    break
+                matches.append(match)
+            else:
+                matched = self._combine_matches(path, matches)
+                if matched is not None:
+                    matched_file_paths.append(matched)
+
+        # A stable sort: paths that match equally well stay in path order.
+        matched_file_paths.sort(key=lambda matched: matched.distance)
+
         self.chrono_stats.finish(len(file_paths))
 
         return matched_file_paths
 
+    @staticmethod
+    def _combine_matches(path: str, matches: list[MatchedFilePath]) -> MatchedFilePath | None:
+        """
+        One match of a path from the matches of all patterns, or None if none of them reaches the file name.
+        """
+        file_name_index = path.rfind("/") + 1
+
+        if not matches:
+            # No pattern: the file name highlighted, the path order kept.
+            return MatchedFilePath(
+                file_path       = path,
+                component_count = 0,
+                subsequence     = Subsequence(indexes=list(range(file_name_index, len(path)))),
+                distance        = (0, 0),
+            )
+
+        # Each pattern may match anywhere in the path, e.g. in a directory, but at least one must reach the file name.
+        matched = MatchedFilePath.combined(matches)
+        if matched.subsequence.last_index < file_name_index:
+            return None
+
+        return matched
+
     def _scan_and_match(self) -> list[MatchedFilePath]:
-        if self.scan_pattern == GIT_FILE_CLASS:
+        if self._scan_arguments.from_git:
             file_paths = self._scan_git_files()
         else:
             file_paths = self._scan_directory()
 
         return self._match_file_paths(file_paths=file_paths)
-
-    def _build_file_path_matcher(self) -> FilePathMatcher:
-        if self.scan_pattern == GIT_FILE_CLASS:
-            # Every path from git matches: highlight the file name, as for other file classes.
-            return FilePathMatcherRegex(regex=re.compile(""))
-
-        # Smart case: a pattern with an uppercase letter is matched case-sensitively.
-        ignore_case = (self.scan_pattern == self.scan_pattern.lower())
-
-        if looks_like_glob(self.scan_pattern) or looks_like_file_class(self.scan_pattern):
-            return FilePathMatcherRegex(
-                regex=pattern_to_regex(self.scan_pattern, ignore_case=ignore_case),
-            )
-        else:
-            return FilePathMatcherFuzzy(
-                pattern=self.scan_pattern,
-                file_name_only=self.file_name_only,
-                file_name_required=self.file_name_required,
-                ignore_case=ignore_case,
-            )

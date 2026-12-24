@@ -30,7 +30,6 @@ class CommandVim(Command):
         index = choose_option(
             options=[self.scan_dir_prefix + matched_files[i].colorized_file_path(color=BOLD + RED) for i in range(count)],
             total_count=len(matched_files),
-            allow_all=True,
         )
 
         def file_path(index: int) -> str:

@@ -7,11 +7,11 @@ FILE_CLASSES: dict[str, re.Pattern[str]] = {}
 # The files that `git status` lists. Not a regex on a name, so only as a PATTERN: see git_file/scanner.py.
 GIT_FILE_CLASS = "GIT"
 
-def looks_like_file_class(pattern: str) -> bool:
-    return pattern.isupper() and pattern.isalpha()
-
-def get_file_class_regex(name: str) -> re.Pattern[str] | None:
-    return FILE_CLASSES.get(name)
+def is_file_class(word: str) -> bool:
+    """
+    A registered file class, e.g. PY. Another uppercase word, like READ, is not.
+    """
+    return word in FILE_CLASSES
 
 def register_file_class(names: str | list[str], regex: re.Pattern[str]) -> None:
     if isinstance(names, str):
