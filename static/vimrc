@@ -40,16 +40,42 @@ set t_Co=256
 set listchars=space:·,nbsp:·,trail:●,tab:>-
 set list
 
-"" Set light-gray color for whitestpace characters
-"" highlight SpecialKey ctermfg=lightgray
-highlight SpecialKey ctermfg=252
+"" Colors that depend on the terminal's background, 'background': light or dark.
+"" Vim asks the terminal for its background color at start-up, and sets 'background'
+"" when the answer comes, which resets highlight colors to Vim's defaults: the
+"" autocmd sets ours again. ENVI_VIM_BACKGROUND=light|dark sets 'background' for a
+"" terminal that doesn't answer, and then the answer is ignored.
+function! SetBackgroundColors()
+    if &background ==# 'dark'
+        "" Whitespace characters: dark gray
+        highlight SpecialKey ctermfg=238
+        "" Cursor line in Insert mode: dark cyan
+        highlight CursorLine cterm=NONE ctermbg=23
+    else
+        "" Whitespace characters: light gray
+        highlight SpecialKey ctermfg=252
+        "" Cursor line in Insert mode: light cyan
+        highlight CursorLine cterm=NONE ctermbg=159
+    endif
+endfunction
+
+if $ENVI_VIM_BACKGROUND ==# 'light' || $ENVI_VIM_BACKGROUND ==# 'dark'
+    let &background = $ENVI_VIM_BACKGROUND
+    "" The terminal's answer would set 'background' again
+    set t_RB=
+endif
+
+call SetBackgroundColors()
+"" OptionSet isn't triggered during start-up: VimEnter covers a change made then
+autocmd VimEnter * call SetBackgroundColors()
+autocmd OptionSet background call SetBackgroundColors()
+autocmd ColorScheme * call SetBackgroundColors()
 
 "" Highlight trailing spaces in red
 "" highlight TrailingSpace ctermfg=red
 "" match TrailingSpace /\s\+$/
 
 "" Highlight cursor line in Insert mode
-highlight CursorLine cterm=NONE ctermbg=159
 autocmd InsertEnter * set cursorline
 autocmd InsertLeave * set nocursorline
 
@@ -264,7 +290,7 @@ if InitPlugin(CTRLP_DIR_PATH)
         hi CursorLine ctermbg=lightblue
     endfunction
     function BrightHighlightOff()
-        hi CursorLine ctermbg=lightblue
+        call SetBackgroundColors()
     endfunction
 endif
 
