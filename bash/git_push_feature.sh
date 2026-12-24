@@ -9,6 +9,7 @@
 # Other arguments go to git push, e.g. --force-with-lease, and so do all arguments after --.
 #
 #     git-push-feature [--any] [GIT PUSH OPTION]... [-- GIT PUSH OPTION...]
+#     git-push-feature -h|--help
 
 set -euo pipefail
 
@@ -23,6 +24,10 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --any)
             any_branch=true
+            ;;
+        -h|--help)
+            print_script_help "$0"
+            exit 0
             ;;
         --)
             shift

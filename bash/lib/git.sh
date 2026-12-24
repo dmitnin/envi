@@ -1,5 +1,10 @@
 # Git helpers for the git-* commands. Source this file, don't run it; source log.sh first.
 
+# Prints the comment at the top of the script $1, below its #! line, without the leading '# '.
+print_script_help() {
+    sed -n '2,/^[^#]/{/^#/!q;s/^# \{0,1\}//;s/^#$//;p}' "$1" | sed '1{/^$/d}'
+}
+
 # Prints the current branch. Exits with an error outside a git work tree or on a detached HEAD.
 git_current_branch() {
     if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then

@@ -12,6 +12,7 @@
 #        ENVI_GIT_FEATURE_BRANCHES.
 #
 #     git-merge-master [--any]
+#     git-merge-master -h|--help
 
 set -euo pipefail
 
@@ -25,6 +26,10 @@ while [[ $# -gt 0 ]]; do
     case $1 in
         --any)
             any_branch=true
+            ;;
+        -h|--help)
+            print_script_help "$0"
+            exit 0
             ;;
         *)
             log_error_and_exit "Unexpected argument: $1"
