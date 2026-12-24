@@ -9,6 +9,8 @@ alias grep="grep --color=auto --exclude-dir=.git --exclude-dir=build --exclude-d
 alias activate="source .venv/bin/activate"
 
 alias git-diff-and-add="$ENVI_PYTHON $ENVI_DIR/python/git_diff_and_add.py"
+alias git-push-feature="$ENVI_DIR/bash/git_push_feature.sh"
+alias git-merge-master="$ENVI_DIR/bash/git_merge_master.sh"
 alias got="$ENVI_PYTHON $ENVI_DIR/python/git_console.py"
 
 # A function, not an alias: the chosen `git commit -m ...` goes into this shell's history.
