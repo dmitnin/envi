@@ -54,6 +54,9 @@ above before it lands here.
   - `python/*.py` — executables, run with `~/.envi/venv/bin/python`. A big
     tool keeps its code in `envi.app.<tool>` and its executable is a thin
     wrapper.
+  - `pyrightconfig.json` — type checking (strict) and import paths for
+    pyright and VS Code.
+- `settings/` — notes on setting up apps by hand, for what setup doesn't do.
 
 ## Environment variables
 
