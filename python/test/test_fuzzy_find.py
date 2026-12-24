@@ -263,20 +263,40 @@ class TestVimAndTouch(FuzzyFindTestCase):
 class TestReplace(FuzzyFindTestCase):
 
     def test_replace(self) -> None:
-        self.write("src/app/run.sh", "echo old\r\nold again\r\n")
+        self.write("src/app/run.sh", "echo old\r\nold again, old\r\n")
         os.chmod(os.path.join(self.dir, "src/app/run.sh"), 0o755)
 
-        rc, out, _ = self.run_ff("-c", "replace", "src", "--", "old", "new")
+        rc, out, _ = self.run_ff("-c", "replace", "src", "--", "old", "new", stdin="y\n")
         self.assertEqual(rc, 0)
-        self.assertEqual(out, "src/app/run.sh:1:echo new\r\nsrc/app/run.sh:2:new again\r\n")
-        self.assertEqual(self.read("src/app/run.sh"), "echo new\r\nnew again\r\n")
+        self.assertEqual(out, (
+            "src/app/run.sh\n"
+            "     1 - echo old\n"
+            "     1 + echo new\n"
+            "     2 - old again, old\n"
+            "     2 + new again, new\n"
+            "\n"
+            "Replace 3 matches in 1 file? [y/N] "
+        ))
+        self.assertEqual(self.read("src/app/run.sh"), "echo new\r\nnew again, new\r\n")
         self.assertTrue(os.stat(os.path.join(self.dir, "src/app/run.sh")).st_mode & stat.S_IXUSR)
         self.assertEqual(sorted(os.listdir(os.path.join(self.dir, "src/app"))), ["main.py", "run.sh"])
 
-    def test_temp_name_taken_and_non_utf8(self) -> None:
+    def test_nothing_changed_without_yes(self) -> None:
+        for answer in ("", "\n", "n\n", "yep\n"):  # Ctrl+D, Enter, no, anything else
+            with self.subTest(answer=answer):
+                rc, out, _ = self.run_ff("-c", "replace", "hello", "bye", stdin=answer)
+                self.assertEqual(rc, 0)
+                self.assertIn("Replace 1 match in 1 file? [y/N] ", out)
+                self.assertTrue(out.endswith("Nothing was changed\n"), out)
+                self.assertEqual(self.read("docs/readme.md"), "hello world\n-v is not an option\n")
+
+    def test_no_match(self) -> None:
+        self.assertEqual(self.run_ff("-c", "replace", "nowhere", "x", stdin="y\n")[1], "No 'nowhere' found\n")
+
+    def test_temp_name_taken(self) -> None:
         self.write("docs/readme.md.1", "")
         self.write("docs/readme.md.2", "")
-        self.run_ff("-c", "replace", "readme", "hello", "bye")
+        self.run_ff("-c", "replace", "readme", "hello", "bye", stdin="yes\n")
         self.assertEqual(self.read("docs/readme.md"), "bye world\n-v is not an option\n")
         self.assertEqual(self.read("docs/readme.md.2"), "")
 
@@ -285,10 +305,11 @@ class TestReplace(FuzzyFindTestCase):
         with open(latin1_path, "wb") as f:
             f.write(b"caf\xe9 bye\n")
 
-        command = CommandReplace.__new__(CommandReplace)
         stdout = io.StringIO()
         with contextlib.redirect_stdout(stdout):
-            command.file_replace(latin1_path, "bye", "x")
+            self.assertIsNone(CommandReplace.file_changes(latin1_path, "bye", "x"))
+            CommandReplace.file_replace(latin1_path, "bye", "x")
+        self.assertIn(f"File '{latin1_path}' is skipped", stdout.getvalue())
         self.assertIn(f"File '{latin1_path}' was not changed", stdout.getvalue())
         self.assertEqual(open(latin1_path, "rb").read(), b"caf\xe9 bye\n")
         self.assertEqual(sorted(os.listdir(os.path.dirname(latin1_path))), ["latin1.txt", "logo.png", "readme.md"])

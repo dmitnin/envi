@@ -59,6 +59,19 @@ def choose_option(options: list[str], total_count: int, allow_all: bool) -> int 
             print("Dude, a numeric option! :/")
 
 
+def ask_yes_no(question: str) -> bool:
+    """
+    Asks a question on the terminal. Only "y" or "yes" is a yes: Enter, Ctrl+D or anything else is a no.
+    """
+    try:
+        answer = input(readline_prompt(f"{question} [y/N] "))
+    except EOFError:
+        print()
+        return False
+
+    return answer.strip().lower() in ("y", "yes")
+
+
 def is_dir(s: str) -> bool:
     return os.path.isdir(s)
 

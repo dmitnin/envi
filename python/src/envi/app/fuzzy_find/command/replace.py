@@ -1,13 +1,24 @@
 from envi.app.fuzzy_find.command.base import Command
-from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.command.utils import ask_yes_no, split_dir_and_pattern
 from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.grep.file_grepper import FileGrepper
 from envi.app.fuzzy_find.grep.options import GrepOptions
+from envi.term.colors import BOLD, GREEN, RED, RESET
 from envi.term.status_line import StatusLine
 
 import os
 import shutil
+from dataclasses import dataclass
 from typing import override
+
+
+@dataclass(frozen=True)
+class LineChange:
+    line_no: int
+    old_line: str
+    new_line: str
+    match_count: int
 
 
 class CommandReplace(Command):
@@ -54,6 +65,27 @@ class CommandReplace(Command):
         if len(matched_files) == 0:
             return
 
+        file_changes = self._find_changes(matched_files)
+        if len(file_changes) == 0:
+            print(f"No '{self._string_match}' found")
+            return
+
+        self._print_changes(file_changes)
+
+        match_count = sum(change.match_count for changes in file_changes.values() for change in changes)
+        matches = f"{match_count} match" + ("" if match_count == 1 else "es")
+        files = f"{len(file_changes)} file" + ("" if len(file_changes) == 1 else "s")
+        if not ask_yes_no(f"Replace {matches} in {files}?"):
+            print("Nothing was changed")
+            return
+
+        for file_path in file_changes:
+            self.file_replace(file_path, self._string_match, self._string_replace)
+
+    def _find_changes(self, matched_files: list[MatchedFilePath]) -> dict[str, list[LineChange]]:
+        """
+        Returns the lines that would change, by file path, of the files that have any.
+        """
         file_grepper = FileGrepper(
             patterns=[self._string_match],
             grep_options=GrepOptions(
@@ -65,6 +97,7 @@ class CommandReplace(Command):
         # Progress on the terminal only, never into a pipe.
         status_line = None if self.config.is_output_piped else StatusLine(message="", progress_total=len(matched_files))
 
+        file_changes: dict[str, list[LineChange]] = {}
         for index, matched_file in enumerate(matched_files):
             file_path = self.scan_dir_prefix + matched_file.file_path
 
@@ -74,18 +107,54 @@ class CommandReplace(Command):
             if os.path.isdir(file_path):
                 continue
 
-            matched_lines = file_grepper.execute(file_path=file_path, max_lines=1)
-            if len(matched_lines) > 0:
-                self.file_replace(
-                    input_file_path=file_path,
-                    pattern=self._string_match,
-                    replacement=self._string_replace,
-                )
+            # grep first: it's quick, and it leaves out binary files.
+            if len(file_grepper.execute(file_path=file_path, max_lines=1)) == 0:
+                continue
+
+            changes = self.file_changes(file_path, self._string_match, self._string_replace)
+            if changes:
+                file_changes[file_path] = changes
 
         if status_line is not None:
             status_line.finish()
 
-    def file_replace(self, input_file_path: str, pattern: str, replacement: str) -> None:
+        return file_changes
+
+    def _print_changes(self, file_changes: dict[str, list[LineChange]]) -> None:
+        def colored(color: str, text: str) -> str:
+            return f"{color}{text}{RESET}" if self.config.colorize_output else text
+
+        for file_path, changes in file_changes.items():
+            print(colored(BOLD, file_path))
+            for change in changes:
+                print(colored(RED,   f"{change.line_no:6} - {change.old_line}"))
+                print(colored(GREEN, f"{change.line_no:6} + {change.new_line}"))
+            print()
+
+    @staticmethod
+    def file_changes(file_path: str, pattern: str, replacement: str) -> list[LineChange] | None:
+        """
+        Returns the lines of a file that the replacement changes, or None if the file can't be read as UTF-8.
+        """
+        changes: list[LineChange] = []
+        try:
+            with open(file_path, "r", encoding="utf-8", newline="") as file:
+                for line_no, line in enumerate(file, start=1):
+                    if pattern in line:
+                        changes.append(LineChange(
+                            line_no=line_no,
+                            old_line=line.rstrip("\r\n"),
+                            new_line=line.replace(pattern, replacement).rstrip("\r\n"),
+                            match_count=line.count(pattern),
+                        ))
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"File '{file_path}' is skipped: {e}")
+            return None
+
+        return changes
+
+    @staticmethod
+    def file_replace(input_file_path: str, pattern: str, replacement: str) -> None:
         temp_no = 1
         while os.path.exists(f"{input_file_path}.{temp_no}"):
             temp_no += 1
@@ -96,13 +165,8 @@ class CommandReplace(Command):
             # newline="": line endings, e.g. "\r\n", stay as they are.
             with open(input_file_path, "r", encoding="utf-8", newline="") as input_file, \
                  open(output_file_path, "w", encoding="utf-8", newline="") as output_file:
-                line_no = 0
                 for input_line in input_file:
-                    line_no += 1
-                    output_line = input_line.replace(pattern, replacement)
-                    output_file.write(output_line)
-                    if output_line != input_line:
-                        print(f"{input_file_path}:{line_no}:{output_line}", end="" if output_line.endswith("\n") else "\n")
+                    output_file.write(input_line.replace(pattern, replacement))
 
             # The new file gets the old one's permissions, e.g. stays executable.
             shutil.copymode(input_file_path, output_file_path)
