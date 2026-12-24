@@ -1,0 +1,14 @@
+{
+    "pythonVersion": "3.12",
+    "typeCheckingMode": "strict",
+    "extraPaths": [
+        "python/src",
+        "python",
+        "python/test"
+    ],
+    "exclude": [
+        "**/__pycache__",
+        "**/.*",
+        "htmlcov"
+    ]
+}
