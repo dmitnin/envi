@@ -20,9 +20,16 @@ PACKAGES=(
     vim
 )
 
-log_info "Installing Debian packages: ${PACKAGES[*]}"
+# Only what's missing, so that sudo asks for a password only when there's something to install.
+mapfile -t missing < <(missing_dpkg_packages "${PACKAGES[@]}")
+if [[ ${#missing[@]} -eq 0 ]]; then
+    log_info_dim "Debian packages already installed: ${PACKAGES[*]}"
+    exit 0
+fi
+
+log_info "Installing Debian packages: ${missing[*]}"
 
 as_root apt-get update
-as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${PACKAGES[@]}"
+as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y "${missing[@]}"
 
 log_info "Debian packages installed"

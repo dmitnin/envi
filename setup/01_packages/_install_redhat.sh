@@ -34,15 +34,25 @@ if ! command -v curl >/dev/null 2>&1; then
     PACKAGES+=(curl-minimal)
 fi
 
-log_info "Installing RHEL packages: ${PACKAGES[*]}"
+# Only what's missing, so that sudo asks for a password only when there's something to install.
+mapfile -t missing < <(missing_rpm_packages "${PACKAGES[@]}")
+mapfile -t missing_optional < <(missing_rpm_packages "${OPTIONAL_PACKAGES[@]}")
+if [[ ${#missing[@]} -eq 0 && ${#missing_optional[@]} -eq 0 ]]; then
+    log_info_dim "RHEL packages already installed: ${PACKAGES[*]} ${OPTIONAL_PACKAGES[*]}"
+    exit 0
+fi
 
-as_root yum install -y "${PACKAGES[@]}"
+if [[ ${#missing[@]} -gt 0 ]]; then
+    log_info "Installing RHEL packages: ${missing[*]}"
+    as_root yum install -y "${missing[@]}"
+fi
 
-log_info "Installing optional RHEL packages: ${OPTIONAL_PACKAGES[*]}"
-
-for package in "${OPTIONAL_PACKAGES[@]}"; do
-    as_root yum install -y "$package" \
-        || log_warning "Failed to install '$package' (may need EPEL), skipped"
-done
+if [[ ${#missing_optional[@]} -gt 0 ]]; then
+    log_info "Installing optional RHEL packages: ${missing_optional[*]}"
+    for package in "${missing_optional[@]}"; do
+        as_root yum install -y "$package" \
+            || log_warning "Failed to install '$package' (may need EPEL), skipped"
+    done
+fi
 
 log_info "RHEL packages installed"

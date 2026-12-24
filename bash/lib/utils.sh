@@ -14,6 +14,27 @@ as_root() {
     fi
 }
 
+# Print, one a line, the given dpkg packages (Debian, Ubuntu, Termux) that aren't installed.
+# Needs no root, so a setup step can skip sudo when nothing is missing.
+missing_dpkg_packages() {
+    local package
+    for package in "$@"; do
+        if [[ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$package" 2>/dev/null)" != "ii "* ]]; then
+            echo "$package"
+        fi
+    done
+}
+
+# Print, one a line, the given rpm packages (Red Hat) that aren't installed.
+missing_rpm_packages() {
+    local package
+    for package in "$@"; do
+        if ! rpm -q "$package" >/dev/null 2>&1; then
+            echo "$package"
+        fi
+    done
+}
+
 # Make LINK_PATH a symlink to TARGET_PATH (an absolute path). Re-running heals it:
 # a symlink pointing elsewhere is replaced, and a regular file or directory in
 # the way is moved aside to LINK_PATH.bak.<timestamp>, never deleted.

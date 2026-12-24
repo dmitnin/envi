@@ -5,7 +5,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "$SCRIPT_DIR/../../bash/lib/log.sh"
+source "$SCRIPT_DIR/../../bash/lib/utils.sh"
 
 
 # Termux's python is current (3.12+) and includes venv and pip.
@@ -20,8 +20,15 @@ PACKAGES=(
     vim
 )
 
-log_info "Installing Termux packages: ${PACKAGES[*]}"
+# Only what's missing: pkg would update its package lists from the mirrors every time.
+mapfile -t missing < <(missing_dpkg_packages "${PACKAGES[@]}")
+if [[ ${#missing[@]} -eq 0 ]]; then
+    log_info_dim "Termux packages already installed: ${PACKAGES[*]}"
+    exit 0
+fi
 
-pkg install -y "${PACKAGES[@]}"
+log_info "Installing Termux packages: ${missing[*]}"
+
+pkg install -y "${missing[@]}"
 
 log_info "Termux packages installed"
