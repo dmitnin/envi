@@ -5,6 +5,7 @@ from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.grep.file_grepper import FileGrepper
 from envi.app.fuzzy_find.grep.options import GrepOptions
+from envi.term.color import TermColor
 from envi.term.colors import BOLD, GREEN, RED, RESET, REVERSE
 from envi.term.status_line import StatusLine
 
@@ -131,7 +132,7 @@ class CommandReplace(Command):
                     # The line in its color, the changing parts inverted. Between the matches: the line's
                     # text as it is in both, old and new.
                     parts = change.old_line.split(self._string_match)
-                    def colored(color: str, sign: str, changing: str) -> str:
+                    def colored(color: TermColor, sign: str, changing: str) -> str:
                         inverted = f"{REVERSE}{changing}{RESET}{color}"
                         return f"{color}{change.line_no:6} {sign} {inverted.join(parts)}{RESET}"
 
