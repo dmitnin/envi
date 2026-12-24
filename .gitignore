@@ -26,6 +26,9 @@ dist/
 # JetBrains IDE
 .idea/
 
+# VS Code: per-machine state, e.g. the chosen interpreter; shared settings are in pyrightconfig.json
+.vscode/
+
 # Unit test reports
 TEST*.xml
 
