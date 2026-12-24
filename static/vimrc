@@ -1,3 +1,28 @@
+"" envi's vimrc: ~/.vimrc links here, see setup/04_vim/run.sh.
+""
+"" Key bindings, defined below in KEY MAPPINGS and in the plugins' sections:
+""
+""   CTRL+S                Save file
+""   CTRL+W                Close current tab
+""   CTRL+Q                Quit Vim (close all)
+""   ALT+LEFT / ALT+RIGHT  Switch to previous / next tab
+""   F1                    Toggle NERDTree
+""   CTRL+P                Open the CtrlP dialog
+""
+""   CTRL+A                Select all
+""   CTRL+Z / CTRL+Y       Undo / redo in Insert mode
+""   ALT+UP / ALT+DOWN     Move the current line up / down
+""   CTRL+UP / CTRL+DOWN   Scroll up / down one line
+""   TAB / SHIFT+TAB       Indent / unindent the current or selected lines
+""   SHIFT+DEL             Delete the current line
+""   CTRL+BACKSPACE        Delete one word to the left in Insert mode
+""
+""   CTRL+F                Search in Insert mode
+""   F3 / SHIFT+F3         Find next / previous
+""   CTRL+K                Search for the word under the cursor in Insert mode
+""   CTRL+L                Clear search highlight
+""   F5                    Toggle showing whitespace
+
 "" UTF-8 whatever the locale: listchars below uses non-ASCII characters
 set encoding=utf-8
 scriptencoding utf-8
