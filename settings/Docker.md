@@ -1,6 +1,6 @@
 # Docker #
 
-Used by `docker/test_setup.sh`, which tests envi's install in fresh containers.
+Used by `setup/test_in_docker.sh`, which tests envi's install in fresh containers.
 
 ## Install (Ubuntu/Debian) ##
 
