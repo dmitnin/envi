@@ -11,6 +11,19 @@ alias activate="source .venv/bin/activate"
 alias git-diff-and-add="$ENVI_PYTHON $ENVI_DIR/python/git_diff_and_add.py"
 alias got="$ENVI_PYTHON $ENVI_DIR/python/git_console.py"
 
+# A function, not an alias: the chosen `git commit -m ...` goes into this shell's history.
+git-commit-ai() {
+    local history_file
+    history_file="$(mktemp)"
+    ENVI_GIT_COMMIT_AI_HISTFILE="$history_file" "$ENVI_PYTHON" "$ENVI_DIR/python/git_commit_ai.py" "$@"
+    local status=$?
+    if [[ -s "$history_file" ]]; then
+        history -s "$(cat "$history_file")"
+    fi
+    rm -f "$history_file"
+    return $status
+}
+
 if [[ -f "$ENVI_DIR/static/completion.sh" ]]; then
     source "$ENVI_DIR/static/completion.sh"
 fi
