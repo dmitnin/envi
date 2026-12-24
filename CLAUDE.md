@@ -29,9 +29,8 @@ How to keep to this:
   something is found, stop and tell me instead of committing.
 - Don't commit or push unless I ask.
 
-Files are being migrated here from an older private repository. Treat its
-content as unreviewed: copy file by file, and check each one against the list
-above before it lands here.
+Treat files brought in from elsewhere as unreviewed: copy them one by one,
+and check each against the list above before it lands here.
 
 ## Layout
 
