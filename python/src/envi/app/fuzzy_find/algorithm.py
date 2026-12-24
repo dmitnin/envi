@@ -113,7 +113,7 @@ class Subsequence:
         return result
 
 
-def find_subsequence(source: str, pattern: str) -> Subsequence | None:
+def find_subsequence(source: str, pattern: str, ignore_case: bool = True) -> Subsequence | None:
     if pattern == "":
         raise ValueError("Empty pattern")
 
@@ -126,7 +126,8 @@ def find_subsequence(source: str, pattern: str) -> Subsequence | None:
     pattern_index = 0
 
     while source_index < len(source):
-        if source[source_index].lower() == pattern[pattern_index].lower():
+        source_char, pattern_char = source[source_index], pattern[pattern_index]
+        if source_char == pattern_char or (ignore_case and source_char.lower() == pattern_char.lower()):
             result.append(source_index)
 
             pattern_index += 1
@@ -137,7 +138,7 @@ def find_subsequence(source: str, pattern: str) -> Subsequence | None:
 
     return None
 
-def find_shortest_subsequence(source: str, pattern: str, end_index: int) -> Subsequence | None:
+def find_shortest_subsequence(source: str, pattern: str, end_index: int, ignore_case: bool = True) -> Subsequence | None:
     """
     Find the shortest subsequence (with the minimum `distance`) among all source suffixes:
         source[0:]
@@ -148,7 +149,7 @@ def find_shortest_subsequence(source: str, pattern: str, end_index: int) -> Subs
     result = None
 
     for start_index in range(end_index):
-        subsequence = find_subsequence(source[start_index:], pattern)
+        subsequence = find_subsequence(source[start_index:], pattern, ignore_case=ignore_case)
         if subsequence is None:
             # If `source[i:]` doesn't contain `pattern`, no way `source[i+1:]` does
             break

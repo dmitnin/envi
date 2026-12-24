@@ -200,13 +200,17 @@ class Command(ABC):
             # Every path from git matches: highlight the file name, as for other file classes.
             return FilePathMatcherRegex(regex=re.compile(""))
 
+        # Smart case: a pattern with an uppercase letter is matched case-sensitively.
+        ignore_case = (self.scan_pattern == self.scan_pattern.lower())
+
         if looks_like_glob(self.scan_pattern) or looks_like_file_class(self.scan_pattern):
             return FilePathMatcherRegex(
-                regex=pattern_to_regex(self.scan_pattern, ignore_case=True),
+                regex=pattern_to_regex(self.scan_pattern, ignore_case=ignore_case),
             )
         else:
             return FilePathMatcherFuzzy(
                 pattern=self.scan_pattern,
                 file_name_only=self.file_name_only,
                 file_name_required=self.file_name_required,
+                ignore_case=ignore_case,
             )

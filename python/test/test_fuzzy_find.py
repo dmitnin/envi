@@ -20,6 +20,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -28,6 +29,9 @@ from unittest import mock
 _ESCAPE = re.compile(r"\033\[[0-9;]*m")
 
 # No user's settings: no cache, nothing skipped, no debug output.
+PYTHON_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FUZZY_FIND_PATH = os.path.join(PYTHON_DIR, "fuzzy_find.py")
+PYTHON_PATH = os.pathsep.join([PYTHON_DIR, os.path.join(PYTHON_DIR, "src")])
 _CLEAN_ENV = {name: value for name, value in os.environ.items() if not name.startswith("ENVI_FFIND_")}
 
 
@@ -131,6 +135,31 @@ class TestFind(FuzzyFindTestCase):
         self.assertIn("docs/logo.png", found(CommandFind))
         self.assertIn("lib/python", found(CommandFind))
         self.assertEqual(found(CommandVim), ["docs/readme.md", "lib/python/envi/arg_parser.py", "src/app/main.py"])
+
+    def test_smart_case(self) -> None:
+        self.write("docs/README.md", "")
+        self.assertEqual(self.lines("argp"), ["./lib/python/envi/arg_parser.py"])
+        self.assertEqual(self.lines("ArgP"), [])                          # Uppercase: case-sensitive
+        self.assertIn("Unknown file class", self.run_ff("READ")[2])        # All uppercase: a file class
+        self.assertEqual(self.lines("RMd"), ["./docs/README.md"])
+        self.assertEqual(self.lines("readm"), ["./docs/README.md", "./docs/readme.md"])
+        self.assertEqual(self.lines("*.MD"), [])
+        self.assertEqual(self.lines("R*.md"), ["./docs/README.md"])
+        self.assertEqual(self.lines("r*.md"), ["./docs/README.md", "./docs/readme.md"])
+
+    def test_reader_quits_early(self) -> None:
+        # More output than a pipe holds, so that writing fails once `head` has gone.
+        for i in range(3000):
+            self.write(f"many/file_with_a_long_name_{i:05}.txt", "")
+        process = subprocess.Popen(
+            [sys.executable, FUZZY_FIND_PATH, "many"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**_CLEAN_ENV, "PYTHONPATH": PYTHON_PATH},
+        )
+        assert process.stdout is not None and process.stderr is not None
+        process.stdout.readline()
+        process.stdout.close()
+        self.assertEqual(process.wait(), 141)
+        self.assertEqual(process.stderr.read(), b"")
 
     def test_pattern_marks(self) -> None:
         self.assertEqual(self.lines("/ma"), ["./src/app/main.py"])  # File names only

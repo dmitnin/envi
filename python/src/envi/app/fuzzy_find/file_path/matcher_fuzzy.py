@@ -8,8 +8,9 @@ from typing import Any, override
 
 class FilePathMatcherFuzzy(FilePathMatcher):
     """
-    Matches the characters of a pattern in order, case-insensitively, in the
-    file name and then in more and more of the path's last components.
+    Matches the characters of a pattern in order, ignoring case unless told
+    otherwise, in the file name and then in more and more of the path's last
+    components.
     file_name_only tries the file name only. file_name_required rejects
     matches that end before the file name.
     """
@@ -17,13 +18,15 @@ class FilePathMatcherFuzzy(FilePathMatcher):
     def __init__(self,
                  pattern: str,
                  file_name_only: bool = False,
-                 file_name_required: bool = True):
+                 file_name_required: bool = True,
+                 ignore_case: bool = True):
         if len(pattern) == 0:
             raise ValueError("Empty pattern")
 
         self._pattern = pattern
         self._file_name_only = file_name_only
         self._file_name_required = file_name_required
+        self._ignore_case = ignore_case
 
     @override
     def try_match(self, file_path: str) -> MatchedFilePath | None:
@@ -61,6 +64,7 @@ class FilePathMatcherFuzzy(FilePathMatcher):
                 source=current_path,
                 pattern=self._pattern,
                 end_index=len(components[-i]),
+                ignore_case=self._ignore_case,
             )
 
             if subsequence is not None:
