@@ -52,12 +52,15 @@ class Command(ABC):
             if self._scan_pattern == "":
                 self._scan_pattern = None
 
+        # Text files: no subdirectories and no binary files, by --text or by the command's own need.
+        text_only = config.text or self.requires_text()
+
         # Built last: "pattern/" above turns files off.
         self._scan_filter = DirectoryScanFilter(
-            with_files=with_files,
-            with_subdirs=config.with_subdirs,
-            exclude_regexes=config.exclude_regexes,
-            include_regexes=config.include_regexes,
+            with_files      = with_files,
+            with_subdirs    = config.with_subdirs and not text_only,
+            exclude_regexes = config.exclude_regexes + ([pattern_to_regex("BIN")] if text_only else []),
+            include_regexes = config.include_regexes,
         )
 
         self._chrono_stats = ChronoStats()
@@ -98,6 +101,9 @@ class Command(ABC):
 
     @classmethod
     def requires_text(cls) -> bool:
+        """
+        True for a command that works on text files only, e.g. grep: as if --text was given.
+        """
         return False
 
     @property

@@ -2,6 +2,7 @@ from envi.app.fuzzy_find.algorithm import Subsequence, find_shortest_subsequence
 from envi.app.fuzzy_find.command.find import CommandFind
 from envi.app.fuzzy_find.command.replace import CommandReplace
 from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
+from envi.app.fuzzy_find.command.vim import CommandVim
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
@@ -109,12 +110,25 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(normalize_dir_path("/"), "/")
         args = build_argument_parser().parse([])
         command = CommandFind(
-            config=Config(args=args, requires_text=False),
+            config=Config(args=args),
             args=args,
             words=["/"],
             after_separator=None,
         )
         self.assertEqual(command.scan_dir_prefix, "/")
+
+    def test_command_applies_its_own_text_need(self) -> None:
+        # The same Config for both: CommandVim itself leaves out directories and binary files.
+        args = build_argument_parser().parse(["--skip", ".git"])
+        config = Config(args=args)
+
+        def found(command_class: type[CommandFind] | type[CommandVim]) -> list[str]:
+            command = command_class(config=config, args=args, words=[], after_separator=None)
+            return [matched.file_path for matched in command._scan_and_match()]
+
+        self.assertIn("docs/logo.png", found(CommandFind))
+        self.assertIn("lib/python", found(CommandFind))
+        self.assertEqual(found(CommandVim), ["docs/readme.md", "lib/python/envi/arg_parser.py", "src/app/main.py"])
 
     def test_pattern_marks(self) -> None:
         self.assertEqual(self.lines("/ma"), ["./src/app/main.py"])  # File names only

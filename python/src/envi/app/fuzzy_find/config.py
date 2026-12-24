@@ -8,10 +8,11 @@ from types import SimpleNamespace
 
 class Config:
     """
-    The options and the ENVI_FFIND_* environment variables, checked and combined.
+    The options and the ENVI_FFIND_* environment variables, checked and combined. Only what the user asked for:
+    a command adds its own needs, see Command.requires_text().
     """
 
-    def __init__(self, args: SimpleNamespace, requires_text: bool):
+    def __init__(self, args: SimpleNamespace):
         self.cache_dir_path = os.getenv("ENVI_FFIND_CACHE_DIR")
         self.cache_min_entries = self._get_env_int("ENVI_FFIND_CACHE_MIN_ENTRIES")
         self.cache_min_duration = self._get_env_float("ENVI_FFIND_CACHE_MIN_DURATION")
@@ -27,9 +28,6 @@ class Config:
         self.skip_subdirs.extend(self._split_strings(args.skip, ":"))
         self.exclude_globs.extend(self._split_strings(args.exclude, ":"))
 
-        if args.text or requires_text:
-            self.exclude_globs.append("BIN")
-
         self.include_globs = self._split_strings(args.include, ":")
 
         self.exclude_regexes = [pattern_to_regex(g) for g in self.exclude_globs]
@@ -44,9 +42,8 @@ class Config:
         elif args.directories:
             self.with_files = False
 
-        # Text files: no subdirectories, as with --files.
-        if args.text or requires_text:
-            self.with_subdirs = False
+        # --text: text files only.
+        self.text = bool(args.text)
 
         self.is_output_piped = not sys.stdout.isatty()
 

@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     command_class: type[Command] = args.command
 
     try:
-        config = Config(args=args, requires_text=command_class.requires_text())
+        config = Config(args=args)
         debug.set_enabled(config.debug)
 
         command = command_class(config=config, args=args, words=args.arg or [], after_separator=after_separator)
