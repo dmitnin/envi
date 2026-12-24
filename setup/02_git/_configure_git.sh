@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Configure git globally: editor and diff-highlight pager.
+# Configure git globally: editor, diff-highlight pager, and the rewrite of old Bitbucket SSH URLs.
 
 set -euo pipefail
 
@@ -41,3 +41,8 @@ log_info "Git editor set: 'vim'"
 # Highlight the changed part of each line in `git diff`, `git log -p`,
 # `git show` and `git add -p`.
 set_diff_highlight
+
+# Bitbucket moved SSH from bitbucket.org to ssh.bitbucket.org; the old host refuses SSH.
+# Rewrite old URLs on the fly, so clones made before the move keep working unchanged.
+git config --global url."git@ssh.bitbucket.org:".insteadOf "git@bitbucket.org:"
+log_info "Git rewrites 'git@bitbucket.org:' URLs to 'git@ssh.bitbucket.org:'"

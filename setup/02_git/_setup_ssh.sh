@@ -100,11 +100,8 @@ fix_permissions() {
 }
 
 # Bitbucket moved SSH from bitbucket.org to ssh.bitbucket.org; the old host refuses SSH.
-# Rewrite old URLs on the fly so existing clones keep working unchanged.
-heal_old_bitbucket_urls() {
-    git config --global url."git@ssh.bitbucket.org:".insteadOf "git@bitbucket.org:"
-    log_info "Git rewrites 'git@bitbucket.org:' URLs to 'git@ssh.bitbucket.org:'"
-
+# _configure_git.sh makes git rewrite old URLs; an SSH config entry for the old host is left over.
+warn_old_bitbucket_ssh_entry() {
     if grep -qiE "^[[:space:]]*Host[[:space:]](.*[[:space:]])?bitbucket\.org([[:space:]]|$)" "$SSH_CONFIG"; then
         log_warning "File '$SSH_CONFIG' has an entry for 'bitbucket.org', which no longer accepts SSH: it can be removed"
     fi
@@ -145,7 +142,7 @@ done
 
 add_include
 fix_permissions
-heal_old_bitbucket_urls
+warn_old_bitbucket_ssh_entry
 
 echo >&2
 for entry in "${HOSTS[@]}"; do
