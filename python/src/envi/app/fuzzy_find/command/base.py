@@ -2,6 +2,7 @@ from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_filter import DirectoryScanFilter
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
+from envi.app.fuzzy_find.directory.scan_progress import DirectoryScanProgress
 from envi.app.fuzzy_find.directory.scan_result import DirectoryScanResult
 from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
 from envi.app.fuzzy_find.error import FuzzyFindError
@@ -131,8 +132,8 @@ class Command(ABC):
             raise FuzzyFindError(f"The specified path '{self.scan_dir_path}' is not a directory")
 
         scan_input = DirectoryScanInput(
-            dir_path=self.scan_dir_path,
-            skip_subdirs=self.config.skip_subdirs,
+            dir_path     = self.scan_dir_path,
+            skip_subdirs = self.config.skip_subdirs,
         )
 
         directory_scan_cache = None if self.options.no_cache else self.config.scan_cache()
@@ -140,10 +141,19 @@ class Command(ABC):
             if self.options.invalidate:
                 directory_scan_cache.remove(scan_input=scan_input)
 
-        directory_scanner = DirectoryScanner(cache=directory_scan_cache)
+        # Progress of a slow scan, on the terminal only.
+        scan_progress = None if self.config.is_output_piped else DirectoryScanProgress()
+        directory_scanner = DirectoryScanner(
+            cache       = directory_scan_cache,
+            on_progress = (scan_progress.update if scan_progress is not None else None),
+        )
 
         self.chrono_stats.start("Scan directories")
-        scan_result, is_scan_cached = directory_scanner.scan(scan_input=scan_input)
+        try:
+            scan_result, is_scan_cached = directory_scanner.scan(scan_input=scan_input)
+        finally:
+            if scan_progress is not None:
+                scan_progress.finish()
         self.chrono_stats.finish(str(scan_result.total_count) + (" cached" if is_scan_cached else ""))
 
         return self._filter_scan_result(scan_result)

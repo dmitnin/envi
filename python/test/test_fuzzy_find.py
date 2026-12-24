@@ -6,6 +6,8 @@ from envi.app.fuzzy_find.command.vim import CommandVim
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
+from envi.app.fuzzy_find.directory.scan_progress import DirectoryScanProgress
+from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
 from envi.app.fuzzy_find.error import FuzzyFindError
 from envi.app.fuzzy_find.grep.options import GrepOptions
 from envi.app.fuzzy_find.grep.pattern import GrepPattern
@@ -219,6 +221,43 @@ class TestScanCache(FuzzyFindTestCase):
         name = cache._get_cache_file_name(DirectoryScanInput(dir_path=self.dir, skip_subdirs=[]))
         st = os.stat(self.dir)
         self.assertTrue(name.startswith(f"{st.st_dev}-{st.st_ino}-"), name)
+
+
+class TestScanProgress(FuzzyFindTestCase):
+
+    def test_scanner_reports_each_directory(self) -> None:
+        calls: list[tuple[str, int, int]] = []
+        DirectoryScanner(on_progress=lambda *call: calls.append(call)).scan(
+            scan_input=DirectoryScanInput(dir_path=".", skip_subdirs=[".git"]),
+        )
+        # Each directory once, before it's listed; its subdirectories are found before any is scanned.
+        self.assertEqual(sorted(path for path, _, _ in calls),
+                         [".", "./docs", "./lib", "./lib/python", "./lib/python/envi", "./src", "./src/app"])
+        self.assertEqual(calls[0], (".", 0, 1))
+        self.assertEqual([scanned for _, scanned, _ in calls], list(range(7)))
+        self.assertEqual(calls[1][2], 4)  # ., docs, lib, src
+        self.assertEqual(calls[-1][2], 7)
+
+    def test_shown_only_after_delay(self) -> None:
+        stdout = io.StringIO()
+        with contextlib.redirect_stdout(stdout), mock.patch("envi.term.status_line.get_terminal_column_count", return_value=80):
+            fast = DirectoryScanProgress(delay=60)
+            fast.update("./a", 1, 2)
+            fast.finish()
+            self.assertEqual(stdout.getvalue(), "")
+
+            slow = DirectoryScanProgress(delay=0, interval=60)
+            slow.update("./a", 1, 2)
+            slow.update("./b", 2, 3)  # Within the interval: not redrawn
+            slow.finish()
+        self.assertIn("Scanning ./a", stdout.getvalue())
+        self.assertNotIn("./b", stdout.getvalue())
+        self.assertTrue(stdout.getvalue().endswith("\r\033[K"))
+
+    def test_not_shown_when_piped(self) -> None:
+        with mock.patch("envi.app.fuzzy_find.command.base.DirectoryScanProgress") as progress:
+            self.lines()  # run_ff's stdout is not a terminal
+        progress.assert_not_called()
 
 
 class TestGrep(FuzzyFindTestCase):

@@ -4,6 +4,11 @@ from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.directory.scan_result import DirectoryScanResult
 
 import os
+from collections.abc import Callable
+
+
+# Called for each directory before it's listed: its path, the directories scanned so far, and those found so far.
+ScanProgressCallback = Callable[[str, int, int], None]
 
 
 class DirectoryScanner:
@@ -11,8 +16,9 @@ class DirectoryScanner:
     Lists a directory tree, from the cache if there's a fresh scan in it. Symlinks are skipped.
     """
 
-    def __init__(self, cache: DirectoryScanCache | None = None):
+    def __init__(self, cache: DirectoryScanCache | None = None, on_progress: ScanProgressCallback | None = None):
         self._cache = cache
+        self._on_progress = on_progress
 
     def scan(self, scan_input: DirectoryScanInput) -> tuple[DirectoryScanResult, bool]:
         """
@@ -35,8 +41,17 @@ class DirectoryScanner:
             raise ValueError(f"The specified path '{scan_input.dir_path}' is not a valid directory")
 
         scan_result = DirectoryScanResult()
+        scanned_count = 0
+        found_count = 1
 
         def walk(current_dir_path: str) -> None:
+            nonlocal scanned_count, found_count
+
+            if self._on_progress is not None:
+                self._on_progress(current_dir_path, scanned_count, found_count)
+
+            scanned_count += 1
+
             try:
                 file_names = os.listdir(current_dir_path)
             except (PermissionError, FileNotFoundError, NotADirectoryError):
@@ -46,6 +61,7 @@ class DirectoryScanner:
             if current_rel_path == ".":
                 current_rel_path = None
 
+            subdir_paths: list[str] = []
             for file_name in file_names:
                 entry = DirectoryEntry(name=file_name, path=current_rel_path)
 
@@ -60,7 +76,12 @@ class DirectoryScanner:
                         continue
 
                     scan_result.add_subdir(entry)
-                    walk(file_path)
+                    subdir_paths.append(file_path)
+
+            # All subdirectories are counted as found before any is scanned, for a meaningful progress.
+            found_count += len(subdir_paths)
+            for subdir_path in subdir_paths:
+                walk(subdir_path)
 
         walk(scan_input.dir_path)
 
