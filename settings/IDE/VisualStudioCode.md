@@ -40,9 +40,6 @@ File 🡒 Preferences 🡒 Settings
 
 * Python › Analysis: Type Checking Mode [strict]
 
-❗ In envi, the extra paths and the type checking mode come from file `pyrightconfig.json`; select
-   the interpreter `~/.envi/venv/bin/python` (CTRL+SHIFT+P 🡒 Python: Select Interpreter).
-
 * Files: Exclude
 
 ```
@@ -53,6 +50,15 @@ File 🡒 Preferences 🡒 Settings
         **/*.sqlite-journal
     ]
 ```
+
+
+## Python in envi ##
+
+CTRL+SHIFT+P 🡒 Python: Select Interpreter 🡒 `~/.envi/venv/bin/python`
+
+It's the venv that setup creates, with the packages envi's tools import (e.g. `prompt_toolkit`,
+`PIL`): with another interpreter, their imports show as errors. Don't create a venv inside envi.
+The import paths and strict type checking come from envi's `pyrightconfig.json`.
 
 
 ## Key Bindings ##
