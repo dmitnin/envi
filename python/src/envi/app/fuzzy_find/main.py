@@ -108,11 +108,43 @@ Environment:
             ap.OptionDesc("-n,--max-results", ap.ArgumentType.Integer, default=None,            desc="Limit the number of printed files"),
             ap.OptionDesc("-C,--no-cache",    ap.ArgumentType.Flag,                             desc="Disable cached directory scans"),
             ap.OptionDesc("-x,--invalidate",  ap.ArgumentType.Flag,                             desc="Invalidate cached directory scan"),
+            ap.OptionDesc("--cache-info",     ap.ArgumentType.Flag,                             desc="Print the cache directory, and the number and size of cached scans"),
+            ap.OptionDesc("--clear-cache",    ap.ArgumentType.Flag,                             desc="Remove all cached directory scans"),
             ap.OptionDesc("--color",          ap.ArgumentType.Select({"auto": "auto", "never": "never", "always": "always"}),
                                                                                default="auto",  desc="Colorize the output"),
             ap.OptionDesc("-D,--debug",       ap.ArgumentType.Flag,                             desc="Print debug information about each search"),
         ],
     )
+
+
+def format_size(size: int) -> str:
+    """
+    A size in bytes for people: 512 B, 1.5 KiB, 11.2 MiB.
+    """
+    value = float(size)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if value < 1024 or unit == "GiB":
+            return f"{size} B" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+    raise AssertionError("unreachable")
+
+
+def run_cache_action(config: Config, clear: bool) -> None:
+    """
+    --cache-info, or --clear-cache.
+    """
+    scan_cache = config.scan_cache()
+    if scan_cache is None:
+        raise FuzzyFindError("Caching is off: ENVI_FFIND_CACHE_DIR is not set")
+
+    if clear:
+        count = scan_cache.clear()
+        print(f"Removed {count} cached scan{'' if count == 1 else 's'} from {scan_cache.cache_dir_path}")
+    else:
+        count, size = scan_cache.info()
+        print(f"Cache directory: {scan_cache.cache_dir_path}")
+        print(f"Cached scans:    {count}, {format_size(size)}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -133,6 +165,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         config = Config(args=args)
         debug.set_enabled(config.debug)
+
+        if args.cache_info or args.clear_cache:
+            run_cache_action(config=config, clear=args.clear_cache)
+            return 0
 
         command = command_class(config=config, args=args, words=args.arg or [], after_separator=after_separator)
         command.execute()

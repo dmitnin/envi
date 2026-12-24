@@ -1,3 +1,4 @@
+from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.error import FuzzyFindError
 from envi.app.fuzzy_find.utils import pattern_to_regex, split_string
 
@@ -56,6 +57,20 @@ class Config:
                 self.colorize_output = True
 
         self.debug = (args.debug or (self._get_env_int("ENVI_FFIND_DEBUG") or 0) != 0) and not self.is_output_piped
+
+    def scan_cache(self) -> DirectoryScanCache | None:
+        """
+        The cache of directory scans, or None if ENVI_FFIND_CACHE_DIR isn't set.
+        """
+        if self.cache_dir_path is None:
+            return None
+
+        return DirectoryScanCache(
+            cache_dir_path=self.cache_dir_path,
+            cache_min_entries=self.cache_min_entries,
+            cache_min_duration=self.cache_min_duration,
+            cache_max_lifetime=self.cache_max_lifetime,
+        )
 
     def _split_strings(self, strings: list[str] | None, separator: str) -> list[str]:
         return [

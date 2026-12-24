@@ -13,6 +13,8 @@ class DirectoryScanCache:
     least cache_min_duration seconds, and used for cache_max_lifetime seconds.
     """
 
+    _CACHE_FILE_EXT = ".pkl"
+
     def __init__(self,
                  cache_dir_path: str,
                  cache_min_entries: int | None,
@@ -65,6 +67,31 @@ class DirectoryScanCache:
         if os.path.isfile(cache_file_path):
             os.remove(cache_file_path)
 
+    def info(self) -> tuple[int, int]:
+        """
+        The number of cached scans, and their total size in bytes.
+        """
+        file_paths = self._cache_file_paths()
+        return (len(file_paths), sum(os.path.getsize(path) for path in file_paths))
+
+    def clear(self) -> int:
+        """
+        Removes all cached scans. Returns how many.
+        """
+        file_paths = self._cache_file_paths()
+        for path in file_paths:
+            os.remove(path)
+
+        return len(file_paths)
+
+    def _cache_file_paths(self) -> list[str]:
+        # Only the cache's own files: never anything else that's in the directory.
+        return [
+            entry.path
+                for entry in os.scandir(self.cache_dir_path)
+                    if entry.is_file(follow_symlinks=False) and entry.name.endswith(self._CACHE_FILE_EXT)
+        ]
+
     def _get_cache_file_path(self, scan_input: DirectoryScanInput) -> str:
         return os.path.join(
             self.cache_dir_path,
@@ -75,7 +102,7 @@ class DirectoryScanCache:
         # Inode numbers repeat across filesystems (each root is inode 2 on ext4), so the device too.
         stat = os.stat(scan_input.dir_path)
         hash_sum = md5_sum(sorted(scan_input.skip_subdirs))
-        return f"{stat.st_dev}-{stat.st_ino}-{hash_sum}.pkl"
+        return f"{stat.st_dev}-{stat.st_ino}-{hash_sum}{self._CACHE_FILE_EXT}"
 
     def _is_too_old(self, scan_result: DirectoryScanResult) -> bool:
         return self._cache_max_lifetime is not None and \

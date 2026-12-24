@@ -9,7 +9,7 @@ from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.error import FuzzyFindError
 from envi.app.fuzzy_find.grep.options import GrepOptions
 from envi.app.fuzzy_find.grep.pattern import GrepPattern
-from envi.app.fuzzy_find.main import build_argument_parser, main
+from envi.app.fuzzy_find.main import build_argument_parser, format_size, main
 from envi.app.fuzzy_find.utils import normalize_dir_path, split_string
 
 import contextlib
@@ -192,6 +192,27 @@ class TestScanCache(FuzzyFindTestCase):
             self.assertEqual(self.lines("-f"), first)
             self.assertIn("./new.txt", self.lines("-f", "-x"))
             self.assertIn("./new.txt", self.lines("-f", "-C"))
+
+    def test_cache_info_and_clear(self) -> None:
+        cache_dir = os.path.join(self.dir, "cache")
+        with mock.patch.dict(os.environ, {"ENVI_FFIND_CACHE_DIR": cache_dir, "ENVI_FFIND_SKIP_SUBDIRS": "cache"}):
+            self.lines("-f")
+            self.lines("src")
+            self.write("cache/notes.txt", "not a cached scan\n")
+
+            rc, out, _ = self.run_ff("--cache-info")
+            self.assertEqual(rc, 0)
+            self.assertRegex(out, rf"^Cache directory: {re.escape(cache_dir)}\nCached scans:    2, [0-9.]+ (B|KiB)\n$")
+
+            self.assertEqual(self.run_ff("--clear-cache"), (0, f"Removed 2 cached scans from {cache_dir}\n", ""))
+            self.assertEqual(os.listdir(cache_dir), ["notes.txt"])
+            self.assertEqual(self.run_ff("--cache-info")[1], f"Cache directory: {cache_dir}\nCached scans:    0, 0 B\n")
+
+        self.assertEqual(self.run_ff("--clear-cache"), (1, "", "fuzzy_find: Caching is off: ENVI_FFIND_CACHE_DIR is not set\n"))
+
+    def test_format_size(self) -> None:
+        self.assertEqual([format_size(n) for n in (0, 1023, 1536, 11 * 1024 ** 2 + 400 * 1024, 3 * 1024 ** 4)],
+                         ["0 B", "1023 B", "1.5 KiB", "11.4 MiB", "3072.0 GiB"])
 
     def test_key_has_device_and_inode(self) -> None:
         cache = DirectoryScanCache(os.path.join(self.dir, "cache"), None, None, None)

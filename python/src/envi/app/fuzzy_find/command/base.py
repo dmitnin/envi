@@ -1,6 +1,5 @@
 from envi.app.fuzzy_find.command.utils import split_dir_and_pattern
 from envi.app.fuzzy_find.config import Config
-from envi.app.fuzzy_find.directory.scan_cache import DirectoryScanCache
 from envi.app.fuzzy_find.directory.scan_filter import DirectoryScanFilter
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.directory.scan_result import DirectoryScanResult
@@ -136,15 +135,8 @@ class Command(ABC):
             skip_subdirs=self.config.skip_subdirs,
         )
 
-        directory_scan_cache = None
-        if not self.options.no_cache and self.config.cache_dir_path is not None:
-            directory_scan_cache = DirectoryScanCache(
-                cache_dir_path=self.config.cache_dir_path,
-                cache_min_entries=self.config.cache_min_entries,
-                cache_min_duration=self.config.cache_min_duration,
-                cache_max_lifetime=self.config.cache_max_lifetime,
-            )
-
+        directory_scan_cache = None if self.options.no_cache else self.config.scan_cache()
+        if directory_scan_cache is not None:
             if self.options.invalidate:
                 directory_scan_cache.remove(scan_input=scan_input)
 

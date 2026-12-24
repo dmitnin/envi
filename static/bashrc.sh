@@ -45,7 +45,7 @@ if declare -F _envi_complete >/dev/null; then
 fi
 unset _ENVI_FUZZY_FIND
 
-export ENVI_FFIND_CACHE_DIR=~/.fuzzy_cache
+export ENVI_FFIND_CACHE_DIR=~/.envi/cache/ffind
 export ENVI_FFIND_CACHE_MIN_ENTRIES=1000
 export ENVI_FFIND_CACHE_MIN_DURATION=0.1
 export ENVI_FFIND_CACHE_MAX_LIFETIME=300
