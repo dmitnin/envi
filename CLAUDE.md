@@ -38,6 +38,10 @@ above before it lands here.
 - `setup/NN_name/` — setup steps, run in order of their two-digit number,
   from broader to more specific. Each step's only public entry point is
   `run.sh`; internal scripts start with `_` (e.g. `_install_debian.sh`).
+  - `setup/run_all.sh` — runs all steps.
+  - `setup/test_in_docker.sh` — tests the install in fresh Debian, Ubuntu
+    and RHEL containers, twice. Test setup changes with it, not on this
+    machine.
 - `static/` — files used only by reference: linked (e.g. as `~/.vimrc`) or
   sourced (e.g. `static/bashrc.sh` from `~/.bashrc`). Setup never copies or
   generates them. Links point here, never into a numbered step folder.
