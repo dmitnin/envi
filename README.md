@@ -6,7 +6,7 @@ RHEL 9, and Termux on Android. Mainly for myself, but anyone is welcome to read,
 ## Install
 
 ```bash
-curl -fsSL https://bitbucket.org/dmitnin/envi/raw/master/install.sh | bash
+curl -fsSL https://dmitnin.github.io/envi/install.sh | bash
 ```
 
 This clones envi into `~/.envi/src` and runs all setup steps. It's a read-only install: no SSH keys,

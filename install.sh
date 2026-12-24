@@ -2,14 +2,14 @@
 #
 # Install envi read-only: no SSH keys, no git identity, pushing disabled.
 #
-#   curl -fsSL https://bitbucket.org/dmitnin/envi/raw/master/install.sh | bash
+#   curl -fsSL https://dmitnin.github.io/envi/install.sh | bash
 #
 # For a machine where envi is developed, use install_dev.sh instead, which runs
 # this script with ENVI_DEV=1.
 #
 # Pass an OS to override detection (debian, xubuntu, redhat, termux):
 #
-#   curl -fsSL https://bitbucket.org/dmitnin/envi/raw/master/install.sh | bash -s -- debian
+#   curl -fsSL https://dmitnin.github.io/envi/install.sh | bash -s -- debian
 #
 # Clones envi over HTTPS into $ENVI_DIR, by default ~/.envi/src (read-only)
 # or ~/prj/envi (dev), then runs all setup steps. Running it again updates the
@@ -23,8 +23,8 @@ main() {
     local dev="${ENVI_DEV:-0}"
     local envi_dir
     # ENVI_REPO_URL can point elsewhere, e.g. at a local repository for testing.
-    local repo_url="${ENVI_REPO_URL:-https://bitbucket.org/dmitnin/envi.git}"
-    local push_url="git@ssh.bitbucket.org:dmitnin/envi.git"
+    local repo_url="${ENVI_REPO_URL:-https://github.com/dmitnin/envi.git}"
+    local push_url="git@github.com:dmitnin/envi.git"
 
     if [[ "$dev" == "1" ]]; then
         envi_dir="${ENVI_DIR:-$HOME/prj/envi}"
@@ -69,6 +69,12 @@ main() {
     fi
 
     if [[ -d "$envi_dir/.git" ]]; then
+        # A clone made before envi moved to GitHub still fetches from Bitbucket
+        if [[ "$(git -C "$envi_dir" remote get-url origin 2>/dev/null || true)" != "$repo_url" ]]; then
+            log_info "Fetching '$envi_dir' from '$repo_url' from now on"
+            git -C "$envi_dir" remote set-url origin "$repo_url"
+        fi
+
         log_info "Updating '$envi_dir'..."
         git -C "$envi_dir" pull --ff-only < /dev/null \
             || log_info "Couldn't update '$envi_dir' (local changes?), using it as it is"
