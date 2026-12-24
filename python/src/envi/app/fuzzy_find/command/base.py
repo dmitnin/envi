@@ -5,16 +5,18 @@ from envi.app.fuzzy_find.directory.scan_filter import DirectoryScanFilter
 from envi.app.fuzzy_find.directory.scan_input import DirectoryScanInput
 from envi.app.fuzzy_find.directory.scanner import DirectoryScanner
 from envi.app.fuzzy_find.error import FuzzyFindError
-from envi.app.fuzzy_find.file_classes import looks_like_file_class
+from envi.app.fuzzy_find.file_classes import GIT_FILE_CLASS, looks_like_file_class
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.file_path.matcher import FilePathMatcher
 from envi.app.fuzzy_find.file_path.matcher_fuzzy import FilePathMatcherFuzzy
 from envi.app.fuzzy_find.file_path.matcher_regex import FilePathMatcherRegex
+from envi.app.fuzzy_find.git_file.scanner import GitFileScanner
 from envi.app.fuzzy_find.globs import looks_like_glob
 from envi.app.fuzzy_find.utils import normalize_dir_path, pattern_to_regex
 from envi.chrono_stats import ChronoStats
 
 import os
+import re
 from abc import ABC, abstractmethod
 from types import SimpleNamespace
 
@@ -112,6 +114,14 @@ class Command(ABC):
         """
         self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words + (after_separator or []), self.name)
 
+    def _build_scan_filter(self) -> DirectoryScanFilter:
+        return DirectoryScanFilter(
+            with_files=self.with_files,
+            with_subdirs=self.with_subdirs,
+            exclude_regexes=self.config.exclude_regexes,
+            include_regexes=self.config.include_regexes,
+        )
+
     def _scan_directory(self) -> list[str]:
         if not os.path.isdir(self.scan_dir_path):
             raise FuzzyFindError(f"The specified path '{self.scan_dir_path}' is not a directory")
@@ -139,16 +149,30 @@ class Command(ABC):
         scan_result, is_scan_cached = directory_scanner.scan(scan_input=scan_input)
         self.chrono_stats.finish(str(scan_result.total_count) + (" cached" if is_scan_cached else ""))
 
-        scan_filter = DirectoryScanFilter(
-            with_files=self.with_files,
-            with_subdirs=self.with_subdirs,
-            exclude_regexes=self.config.exclude_regexes,
-            include_regexes=self.config.include_regexes,
-        )
+        scan_filter = self._build_scan_filter()
 
         self.chrono_stats.start("Filter file paths")
         file_paths = scan_filter.apply(scan_result=scan_result)
         self.chrono_stats.finish(str(len(file_paths)))
+
+        return file_paths
+
+    def _scan_git_files(self) -> list[str]:
+        """
+        For PATTERN GIT: the files that `git status` lists, instead of a directory scan. Files only.
+        """
+        if not os.path.isdir(self.scan_dir_path):
+            raise FuzzyFindError(f"The specified path '{self.scan_dir_path}' is not a directory")
+
+        self.chrono_stats.start("Scan git files")
+        scan_result = GitFileScanner().scan(dir_path=self.scan_dir_path)
+        self.chrono_stats.finish(scan_result.total_count)
+
+        scan_filter = self._build_scan_filter()
+
+        self.chrono_stats.start("Filter file paths")
+        file_paths = scan_filter.apply(scan_result=scan_result)
+        self.chrono_stats.finish(len(file_paths))
 
         return file_paths
 
@@ -162,11 +186,18 @@ class Command(ABC):
         return matched_file_paths
 
     def _scan_and_match(self) -> list[MatchedFilePath]:
-        return self._match_file_paths(
-            file_paths=self._scan_directory(),
-        )
+        if self.scan_pattern == GIT_FILE_CLASS:
+            file_paths = self._scan_git_files()
+        else:
+            file_paths = self._scan_directory()
+
+        return self._match_file_paths(file_paths=file_paths)
 
     def _build_file_path_matcher(self) -> FilePathMatcher:
+        if self.scan_pattern == GIT_FILE_CLASS:
+            # Every path from git matches: highlight the file name, as for other file classes.
+            return FilePathMatcherRegex(regex=re.compile(""))
+
         if looks_like_glob(self.scan_pattern) or looks_like_file_class(self.scan_pattern):
             return FilePathMatcherRegex(
                 regex=pattern_to_regex(self.scan_pattern, ignore_case=True),

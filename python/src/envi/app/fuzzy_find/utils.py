@@ -1,5 +1,5 @@
 from envi.app.fuzzy_find.error import FuzzyFindError
-from envi.app.fuzzy_find.file_classes import get_file_class_regex, looks_like_file_class
+from envi.app.fuzzy_find.file_classes import GIT_FILE_CLASS, get_file_class_regex, looks_like_file_class
 from envi.app.fuzzy_find.globs import glob_to_regex_string
 
 import hashlib
@@ -10,6 +10,9 @@ def pattern_to_regex(pattern: str, ignore_case: bool = False) -> re.Pattern[str]
     """
     A regex for a file class like PY, or for a glob that matches a whole file name.
     """
+    if pattern == GIT_FILE_CLASS:
+        raise FuzzyFindError(f"File class {GIT_FILE_CLASS} can only be a PATTERN, not in --include or --exclude")
+
     if looks_like_file_class(pattern):
         regex = get_file_class_regex(pattern)
         if regex is None:

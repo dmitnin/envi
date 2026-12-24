@@ -16,6 +16,7 @@ import io
 import os
 import re
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -317,6 +318,43 @@ class TestReplace(FuzzyFindTestCase):
     def test_errors(self) -> None:
         self.assertIn("requires at least two arguments", self.run_ff("-c", "replace", "a")[2])
         self.assertIn("requires a match and a replacement", self.run_ff("-c", "replace", "--", "a")[2])
+
+
+class TestGit(FuzzyFindTestCase):
+
+    def git(self, *args: str) -> None:
+        subprocess.run(["git", *args], check=True, capture_output=True)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.git("init", "-q")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+        self.write("old name.py", "a\n")
+        self.write("docs/gone.md", "b\n")
+        self.write(".gitignore", "*.png\n")
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "files")
+
+        self.git("mv", "old name.py", "new name.py")         # Renamed, with a space
+        self.git("rm", "-q", "docs/gone.md")                  # Deleted: left out
+        self.write("docs/readme.md", "hello again\n")       # Modified
+        self.write("src/app/new.py", "x\n")                 # Untracked, in a new directory
+
+    def test_changed_files(self) -> None:
+        # Committed and unchanged, ignored (*.png) and deleted files are left out.
+        self.assertEqual(self.lines("GIT"), ["./docs/readme.md", "./new name.py", "./src/app/new.py"])
+
+    def test_dir_and_filters(self) -> None:
+        self.assertEqual(self.lines("src", "GIT"), ["src/app/new.py"])
+        os.chdir("src")
+        self.assertEqual(self.lines("..", "GIT", "-I", "*.md"), ["../docs/readme.md"])
+        self.assertEqual(self.lines("-d", "GIT"), [])
+        self.assertEqual(self.lines("-c", "grep", "x", "GIT"), ["./app/new.py:1:x"])
+
+    def test_errors(self) -> None:
+        self.assertIn("can only be a PATTERN", self.run_ff("-E", "GIT")[2])
+        with tempfile.TemporaryDirectory() as not_a_repo:
+            self.assertIn("is not in a git repository", self.run_ff(not_a_repo, "GIT")[2])
 
 
 class TestParts(unittest.TestCase):

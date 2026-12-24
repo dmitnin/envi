@@ -8,7 +8,7 @@ from envi.app.fuzzy_find.command.base import Command
 from envi.app.fuzzy_find.commands import COMMANDS
 from envi.app.fuzzy_find.config import Config
 from envi.app.fuzzy_find.error import FuzzyFindError
-from envi.app.fuzzy_find.file_classes import FILE_CLASSES
+from envi.app.fuzzy_find.file_classes import FILE_CLASSES, GIT_FILE_CLASS
 from envi.args.argument_parser import COMPLETE_OPTION
 import envi.args as ap
 import envi.debug as debug
@@ -57,7 +57,10 @@ def build_argument_parser() -> ap.ArgumentParser:
         class_names.setdefault(id(regex), []).append(name)
     file_classes = ", ".join("|".join(names) for names in class_names.values())
 
-    epilog = f"File classes: {file_classes}" + """
+    epilog = f"""\
+File classes: {file_classes}, {GIT_FILE_CLASS}
+  {GIT_FILE_CLASS} is the files that git status lists in DIR: added, modified, renamed,
+  untracked. Only as PATTERN, e.g. `vf GIT`, `grepf TODO GIT`.""" + """
 
 Environment:
   ENVI_FFIND_CACHE_DIR           Directory for cached scans; no caching without it

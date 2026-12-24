@@ -4,6 +4,9 @@ import re
 # Named groups of files, used as a PATTERN or in --include/--exclude, e.g. PY or BIN.
 FILE_CLASSES: dict[str, re.Pattern[str]] = {}
 
+# The files that `git status` lists. Not a regex on a name, so only as a PATTERN: see git_file/scanner.py.
+GIT_FILE_CLASS = "GIT"
+
 def looks_like_file_class(pattern: str) -> bool:
     return pattern.isupper() and pattern.isalpha()
 
