@@ -13,6 +13,7 @@ from envi.args.argument_parser import COMPLETE_OPTION, EXIT_USAGE
 import envi.args as ap
 import envi.debug as debug
 
+import os
 import sys
 
 try:
@@ -24,6 +25,9 @@ except ImportError:
 
 PROGRAM = "fuzzy_find"
 
+# 128 + SIGPIPE, as for a tool that the signal ends.
+EXIT_BROKEN_PIPE = 141
+
 # Separates DIR and PATTERN from the grep patterns, or from MATCH REPLACEMENT.
 SEPARATOR = "--"
 
@@ -34,8 +38,8 @@ Find files by a fuzzy pattern, and print, open, grep or change them.
 Arguments of the commands, DIR and PATTERN in either order:
 {usages}
 
-PATTERN, by default *:
-  abc    Fuzzy case-insensitive match, e.g. 'A/backup'
+PATTERN, by default *; case-sensitive only if it has an uppercase letter:
+  abc    Fuzzy match, e.g. 'a/backup'
   /abc   Fuzzy match, file names only
   abc/   Fuzzy match, only directories
   *.py   Glob, matches file names only
@@ -172,11 +176,19 @@ def main(argv: list[str] | None = None) -> int:
 
         command = command_class(config=config, args=args, words=args.arg or [], after_separator=after_separator)
         command.execute()
+
+        # Inside the try: a reader that quit early is only noticed when the output is flushed.
+        sys.stdout.flush()
     except FuzzyFindArgumentError as e:
         print(f"{PROGRAM}: {e}", file=sys.stderr)
         print(f"Arguments: {command_class.usage()}", file=sys.stderr)
         print(f"Try '{PROGRAM} --help'.", file=sys.stderr)
         return EXIT_USAGE
+    except BrokenPipeError:
+        # The reader quit early, e.g. `ff | head`: end quietly, as other tools do. stdout goes to /dev/null, so
+        # that Python's flush at exit doesn't fail again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return EXIT_BROKEN_PIPE
     except (FuzzyFindError, OSError) as e:
         print(f"{PROGRAM}: {e}", file=sys.stderr)
         return 1
