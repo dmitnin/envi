@@ -1,6 +1,6 @@
 from envi.app.fuzzy_find.command.base import Command
 from envi.app.fuzzy_find.command.utils import ask_yes_no, split_dir_and_pattern
-from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 from envi.app.fuzzy_find.file_path.matched import MatchedFilePath
 from envi.app.fuzzy_find.grep.file_grepper import FileGrepper
 from envi.app.fuzzy_find.grep.options import GrepOptions
@@ -32,6 +32,11 @@ class CommandReplace(Command):
     def requires_text(cls) -> bool:
         return True
 
+    @classmethod
+    @override
+    def usage(cls) -> str:
+        return "[DIR] [PATTERN] MATCH REPLACEMENT, or [DIR] [PATTERN] -- MATCH REPLACEMENT"
+
     @override
     def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> None:
         """
@@ -40,16 +45,16 @@ class CommandReplace(Command):
         """
         if after_separator is not None:
             if len(after_separator) != 2:
-                raise FuzzyFindError(f"Command `{self.name}` requires a match and a replacement string")
+                raise FuzzyFindArgumentError(f"Command `{self.name}` requires a match and a replacement string")
 
             self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words, self.name)
             self._string_match, self._string_replace = after_separator
 
         else:
             if len(words) < 2:
-                raise FuzzyFindError(f"Command `{self.name}` requires at least two arguments (match and replacement)")
+                raise FuzzyFindArgumentError(f"Command `{self.name}` requires at least two arguments (match and replacement)")
             if len(words) > 4:
-                raise FuzzyFindError(f"Too many arguments for command `{self.name}`")
+                raise FuzzyFindArgumentError(f"Too many arguments for command `{self.name}`")
 
             self._string_match, self._string_replace = words[-2:]
             self._scan_dir_path, self._scan_pattern = split_dir_and_pattern(words[:-2], self.name)

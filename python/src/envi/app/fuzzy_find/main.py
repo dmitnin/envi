@@ -7,9 +7,9 @@ each with its -c COMMAND. See TODO.md for ideas.
 from envi.app.fuzzy_find.command.base import Command
 from envi.app.fuzzy_find.commands import COMMANDS
 from envi.app.fuzzy_find.config import Config
-from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.error import FuzzyFindArgumentError, FuzzyFindError
 from envi.app.fuzzy_find.file_classes import FILE_CLASSES, GIT_FILE_CLASS
-from envi.args.argument_parser import COMPLETE_OPTION
+from envi.args.argument_parser import COMPLETE_OPTION, EXIT_USAGE
 import envi.args as ap
 import envi.debug as debug
 
@@ -32,10 +32,7 @@ DESC = """\
 Find files by a fuzzy pattern, and print, open, grep or change them.
 
 Arguments of the commands, DIR and PATTERN in either order:
-  find, vim      [DIR] [PATTERN]
-  touch          [DIR] [PATTERN/]FILE_NAME, or DIR PATTERN FILE_NAME
-  grep, grepvim  GREP_PATTERN [DIR] [PATTERN], or [DIR] [PATTERN] -- GREP_PATTERN...
-  replace        [DIR] [PATTERN] MATCH REPLACEMENT
+{usages}
 
 PATTERN, by default *:
   abc    Fuzzy case-insensitive match, e.g. 'A/backup'
@@ -48,6 +45,19 @@ GREP_PATTERN:
   abc               Lines with abc; * and ? are globs
   ^abc, ~abc, abc~  Lines without abc
   [abc], {abc}      The whole word abc"""
+
+
+def commands_usage() -> str:
+    """
+    The table of the commands' arguments; commands with the same arguments share a line.
+    """
+    names_by_usage: dict[str, list[str]] = {}
+    for name, (command_class, _) in COMMANDS.items():
+        names_by_usage.setdefault(command_class.usage(), []).append(name)
+
+    names = {usage: ", ".join(names) for usage, names in names_by_usage.items()}
+    width = max(len(n) for n in names.values())
+    return "\n".join(f"  {names[usage]:{width}}  {usage}" for usage in names_by_usage)
 
 
 def build_argument_parser() -> ap.ArgumentParser:
@@ -73,7 +83,7 @@ Environment:
 
     return ap.ArgumentParser(
         program   = PROGRAM,
-        desc      = DESC,
+        desc      = DESC.replace("{usages}", commands_usage()),
         epilog    = epilog,
         arguments = [
             ap.ArgumentDesc(
@@ -126,6 +136,11 @@ def main(argv: list[str] | None = None) -> int:
 
         command = command_class(config=config, args=args, words=args.arg or [], after_separator=after_separator)
         command.execute()
+    except FuzzyFindArgumentError as e:
+        print(f"{PROGRAM}: {e}", file=sys.stderr)
+        print(f"Arguments: {command_class.usage()}", file=sys.stderr)
+        print(f"Try '{PROGRAM} --help'.", file=sys.stderr)
+        return EXIT_USAGE
     except (FuzzyFindError, OSError) as e:
         print(f"{PROGRAM}: {e}", file=sys.stderr)
         return 1

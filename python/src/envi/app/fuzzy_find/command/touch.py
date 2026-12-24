@@ -1,6 +1,6 @@
 from envi.app.fuzzy_find.command.base import Command
 from envi.app.fuzzy_find.command.utils import choose_option, split_dir_and_pattern
-from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 
 import os
 import subprocess
@@ -52,6 +52,11 @@ class CommandTouch(Command):
             print(f"$ touch {touch_file_path}")
             subprocess.run(["touch", touch_file_path])
 
+    @classmethod
+    @override
+    def usage(cls) -> str:
+        return "[DIR] [PATTERN/]FILE_NAME, or DIR PATTERN FILE_NAME"
+
     @override
     def _parse_arguments(self, words: list[str], after_separator: list[str] | None) -> None:
         """
@@ -62,7 +67,7 @@ class CommandTouch(Command):
 
         match len(words):
             case 0:
-                raise FuzzyFindError("Command `touch` requires at least one argument (new file name)")
+                raise FuzzyFindArgumentError("Command `touch` requires at least one argument (new file name)")
             case 1:
                 pattern_and_file = words[0]
             case 2:
@@ -73,7 +78,7 @@ class CommandTouch(Command):
                 self._touch_file_name = words[2]
                 return
             case _:
-                raise FuzzyFindError(f"Too many arguments for command `touch`: {words}")
+                raise FuzzyFindArgumentError(f"Too many arguments for command `touch`: {words}")
 
         if "/" in pattern_and_file:
             self._scan_pattern, self._touch_file_name = pattern_and_file.rsplit("/", maxsplit=1)
@@ -81,4 +86,4 @@ class CommandTouch(Command):
             self._touch_file_name = pattern_and_file
 
         if self._touch_file_name == "":
-            raise FuzzyFindError(f"No file name in '{pattern_and_file}'")
+            raise FuzzyFindArgumentError(f"No file name in '{pattern_and_file}'")

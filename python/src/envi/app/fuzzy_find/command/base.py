@@ -100,6 +100,13 @@ class Command(ABC):
         return True
 
     @classmethod
+    def usage(cls) -> str:
+        """
+        The forms of the command's arguments, for help and argument errors.
+        """
+        return "[DIR] [PATTERN]"
+
+    @classmethod
     def requires_text(cls) -> bool:
         """
         True for a command that works on text files only, e.g. grep: as if --text was given.

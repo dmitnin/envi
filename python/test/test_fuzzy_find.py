@@ -147,8 +147,13 @@ class TestFind(FuzzyFindTestCase):
             self.assertIn("./.git/config", self.lines("-f", "--all"))
 
     def test_errors(self) -> None:
-        self.assertEqual(self.run_ff("x", "y"), (1, "", "fuzzy_find: Neither 'x' nor 'y' is a directory\n"))
-        self.assertEqual(self.run_ff("a", "b", "c")[0], 1)
+        # Wrong arguments: exit code 2, the command's usage only.
+        self.assertEqual(self.run_ff("x", "y"), (2, "", (
+            "fuzzy_find: Neither 'x' nor 'y' is a directory\n"
+            "Arguments: [DIR] [PATTERN]\n"
+            "Try 'fuzzy_find --help'.\n"
+        )))
+        self.assertEqual(self.run_ff("a", "b", "c")[0], 2)
         self.assertEqual(self.run_ff("-f", "-d")[0], 1)
         self.assertEqual(self.run_ff("NOSUCHCLASS")[2], "fuzzy_find: Unknown file class 'NOSUCHCLASS'\n")
         with mock.patch.dict(os.environ, {"ENVI_FFIND_CACHE_MIN_ENTRIES": "many"}):
@@ -163,6 +168,8 @@ class TestFind(FuzzyFindTestCase):
         self.assertEqual(rc, 0)
         self.assertIn("grep, grepvim  GREP_PATTERN [DIR] [PATTERN]", out)
         self.assertIn("File classes: CPP, PY|PYTHON, ", out)
+        self.assertIn("  find, vim      [DIR] [PATTERN]\n", out)
+        self.assertIn("  grep, grepvim  GREP_PATTERN [DIR] [PATTERN], or", out)
 
     def test_complete_after_alias_words(self) -> None:
         # As the ff alias calls it: "-c find" first, then --COMPLETE.
@@ -224,7 +231,11 @@ class TestGrep(FuzzyFindTestCase):
         self.assertEqual(self.lines("-c", "grep", "hello", "docs"), ["docs/readme.md:1:hello world"])
 
     def test_errors(self) -> None:
-        self.assertEqual(self.run_ff("-c", "grep")[2], "fuzzy_find: Command `grep` requires at least one argument\n")
+        self.assertEqual(self.run_ff("-c", "grep")[2], (
+            "fuzzy_find: Command `grep` requires at least one argument\n"
+            "Arguments: GREP_PATTERN [DIR] [PATTERN], or [DIR] [PATTERN] -- GREP_PATTERN...\n"
+            "Try 'fuzzy_find --help'.\n"
+        ))
         self.assertIn("requires at least one grep pattern", self.run_ff("-c", "grep", "--")[2])
         self.assertIn("Use -- to specify multiple grep patterns", self.run_ff("-c", "grep", "a", "b", "c", "d")[2])
 

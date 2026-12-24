@@ -1,4 +1,4 @@
-from envi.app.fuzzy_find.error import FuzzyFindError
+from envi.app.fuzzy_find.error import FuzzyFindArgumentError
 from envi.term.utils import readline_prompt
 
 import os
@@ -90,9 +90,9 @@ def split_dir_and_pattern(words: list[str], command_name: str) -> tuple[str | No
             for index, word in enumerate(words):
                 if is_dir(word):
                     return (word, words[1 - index])
-            raise FuzzyFindError(f"Neither '{words[0]}' nor '{words[1]}' is a directory")
+            raise FuzzyFindArgumentError(f"Neither '{words[0]}' nor '{words[1]}' is a directory")
         case _:
-            raise FuzzyFindError(f"Too many arguments for command `{command_name}`: {words}")
+            raise FuzzyFindArgumentError(f"Too many arguments for command `{command_name}`: {words}")
 
 
 def run_vim(args: list[str]) -> None:
