@@ -103,15 +103,20 @@ class FileGrepper:
 
         return result
 
-    def execute_and_print(self, file_path: str, colorize: bool) -> None:
+    def execute_and_print(self, file_path: str, colorize: bool) -> int:
+        """
+        Prints the matching lines of the file, and returns how many there were.
+        """
         get_line = (self.colorized_line if colorize else self.plain_line)
 
-        for matched_line in self.execute(file_path):
+        matched_lines = self.execute(file_path)
+        for matched_line in matched_lines:
             print(get_line(
                 file_path=file_path,
                 line_no=matched_line.line_no,
                 content=matched_line.content,
             ))
+        return len(matched_lines)
 
     def _build_command(self, file_path: str) -> str:
         def grep(args: list[str]) -> str:

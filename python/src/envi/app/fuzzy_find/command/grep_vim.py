@@ -14,12 +14,18 @@ class CommandGrepVim(CommandGrep):
     def name(self) -> str:
         return "grepvim"
 
+    @property
+    @override
+    def alias(self) -> str:
+        return "grepvim"
+
     @override
     def execute(self) -> None:
         # TODO: Print grep_patterns and all other arguments if self.options.debug==True
 
         matched_files = self._scan_and_match()
         if len(matched_files) == 0:
+            self._warn_nothing_found()
             return
 
         file_grepper = self._build_file_grepper()
@@ -38,6 +44,10 @@ class CommandGrepVim(CommandGrep):
                 continue
 
             grepped_files.append((matched_file, matched_lines))
+
+        if len(grepped_files) == 0:
+            self._warn_nothing_found()
+            return
 
         count = min(len(grepped_files), MAX_RESULTS)
 

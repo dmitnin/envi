@@ -340,6 +340,22 @@ class TestGrep(FuzzyFindTestCase):
         self.assertEqual(self.lines("-c", "grep", "-i", "HELLO"), ["./docs/readme.md:1:hello world"])
         self.assertEqual(self.lines("-c", "grep", "--", "Arg*er"), ["./lib/python/envi/arg_parser.py:2:class ArgParser:"])
 
+    def test_warns_when_nothing_found_and_the_grep_pattern_is_a_directory(self) -> None:
+        # The words in the wrong order: the directory "docs" is taken as the grep pattern
+        code, out, err = self.run_ff("-c", "grep", "docs", "hello", "MD")
+        self.assertEqual((code, out), (0, ""))
+        self.assertEqual(err, "Nothing found, did you mean `grepf hello docs MD`?\n")
+
+        # Nothing found either, but the grep pattern isn't a directory, comes after "--", or is the only word
+        for argv in (["zzz", "docs"], ["docs", "--", "zzz"], ["docs"]):
+            code, out, err = self.run_ff("-c", "grep", *argv)
+            self.assertEqual((code, out, err), (0, "", ""), argv)
+
+        # Found: no warning, though the grep pattern is a directory
+        self.write("src/notes.txt", "see docs\n")
+        code, out, err = self.run_ff("-c", "grep", "docs", "notes")
+        self.assertEqual((out, err), ("./src/notes.txt:1:see docs\n", ""))
+
     def test_binary_and_non_utf8_skipped(self) -> None:
         # grep -I: a binary file, or one that isn't UTF-8 in a UTF-8 locale, gives no "Binary file" line.
         with open(os.path.join(self.dir, "docs/latin1.txt"), "wb") as f:
