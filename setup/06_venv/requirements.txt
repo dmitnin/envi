@@ -3,3 +3,4 @@
 
 coverage  # python/run_tests.sh --coverage
 pillow    # python/image_cat.py (icat); opencv-python works too, as --driver opencv
+prompt_toolkit  # python/git_commit_ai.py (git-commit-ai)
