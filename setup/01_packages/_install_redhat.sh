@@ -36,9 +36,18 @@ fi
 
 # Only what's missing, so that sudo asks for a password only when there's something to install.
 mapfile -t missing < <(missing_rpm_packages "${PACKAGES[@]}")
-mapfile -t missing_optional < <(missing_rpm_packages "${OPTIONAL_PACKAGES[@]}")
+# An optional package missing from the repositories would be retried, with sudo, on every run.
+missing_optional=()
+for package in $(missing_rpm_packages "${OPTIONAL_PACKAGES[@]}"); do
+    if yum -q list --available "$package" >/dev/null 2>&1; then
+        missing_optional+=("$package")
+    else
+        log_info_dim "Optional package '$package' isn't available (may need EPEL), skipped"
+    fi
+done
+
 if [[ ${#missing[@]} -eq 0 && ${#missing_optional[@]} -eq 0 ]]; then
-    log_info_dim "RHEL packages already installed: ${PACKAGES[*]} ${OPTIONAL_PACKAGES[*]}"
+    log_info_dim "RHEL packages: nothing to install"
     exit 0
 fi
 
