@@ -33,7 +33,7 @@ main() {
     done
 
     echo >&2
-    log_info "All setup steps done. Open a new shell to use them"
+    log_info "All setup steps done. Shells that are already open need a reload to use them"
 }
 
 main "$@"

@@ -76,6 +76,9 @@ and check each against the list above before it lands here.
   `< /dev/null`.
 - Shell start-up must never fail: anything sourced from `~/.bashrc` checks
   that a file exists before sourcing it.
+- `static/bashrc.sh` is safe to source again: `envi reload` does that in a
+  running shell. E.g. a line that extends `PATH` first checks that the entry
+  isn't there yet.
 - An app's aliases and completions go into `static/bashrc.sh` in the same
   change that adds the app.
 - A Python tool built on `envi.args.ArgumentParser` gets bash completion

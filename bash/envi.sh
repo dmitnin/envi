@@ -4,12 +4,14 @@
 #
 #     envi update [OS]   Pull the latest envi and run all setup steps, as install.sh does.
 #                        OS overrides OS detection: debian, xubuntu, redhat or termux.
+#     envi reload        Reload static/bashrc.sh, envi's aliases and settings, in the current shell.
 #     envi --version     Print the date and time of the last commit, its hash, and whether
 #                        there are local changes.
 #     envi -h|--help
 #
 # The setup steps run even when there's nothing new to pull, which heals a broken setup. When the
-# pull fails, nothing else runs.
+# pull fails, nothing else runs. After an update, the current shell gets the new aliases and settings;
+# other open shells don't.
 
 # In bash, not Python: it has to work when the venv is broken.
 
@@ -61,6 +63,10 @@ main() {
                 log_error_and_exit "Usage: envi update [OS]"
             fi
             update "$@"
+            ;;
+        reload)
+            # The function envi in static/bashrc.sh handles it: a script can't change its caller's shell.
+            log_error_and_exit "Usage: envi reload, without arguments and in a shell that has sourced static/bashrc.sh"
             ;;
         --version)
             print_version

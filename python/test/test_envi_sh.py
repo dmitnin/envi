@@ -1,6 +1,6 @@
 """Tests of bash/envi.sh, in a clone with a stub setup/run_all.sh."""
 
-from envi.paths import BASH_DIR
+from envi.paths import BASH_DIR, ENVI_DIR
 from helpers import GitRepoTestCase
 
 import os
@@ -16,6 +16,7 @@ class TestEnviSh(GitRepoTestCase):
     def setUp(self) -> None:
         super().setUp()
         shutil.copytree(BASH_DIR, os.path.join(self.repo, "bash"))
+        shutil.copytree(ENVI_DIR / "static", os.path.join(self.repo, "static"))
         self.write("setup/run_all.sh", '#!/bin/bash\necho "setup v1: $*"\n')
         os.chmod(os.path.join(self.repo, "setup/run_all.sh"), 0o755)
         self.commit("First")
@@ -74,8 +75,36 @@ class TestEnviSh(GitRepoTestCase):
         self.assertIn("Couldn't update", output)
         self.assertNotIn("setup v1", output)
 
+    def test_reload_after_update(self) -> None:
+        """The function envi of static/bashrc.sh reloads that file, only after a successful update."""
+        with open(os.path.join(self.repo, "static", "bashrc.sh"), "a") as file:
+            file.write("NEW_SETTING=new\n")
+        self.commit("Second")
+
+        script = f"""
+            source '{self.install}/static/bashrc.sh'
+            envi --version; echo "version: $? ${{NEW_SETTING:-none}}"
+            envi update --bad; echo "failed: $? ${{NEW_SETTING:-none}}"
+            envi update; echo "update: $? ${{NEW_SETTING:-none}}"
+        """
+        output = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout
+        self.assertIn("version: 0 none\n", output)
+        self.assertIn("failed: 1 none\n", output)
+        self.assertIn("update: 0 new\n", output)
+
+    def test_reload(self) -> None:
+        bashrc_path = os.path.join(self.install, "static", "bashrc.sh")
+        script = f"""
+            source '{bashrc_path}'
+            echo 'NEW_SETTING=new' >> '{bashrc_path}'
+            envi reload now; echo "bad: $? ${{NEW_SETTING:-none}}"
+            envi reload; echo "reload: $? ${{NEW_SETTING:-none}}"
+        """
+        output = subprocess.run(["bash", "-c", script], capture_output=True, text=True).stdout
+        self.assertEqual(output, "bad: 1 none\nreload: 0 new\n")
+
     def test_bad_arguments(self) -> None:
-        for args in ((), ("upgrade",), ("update", "--help"), ("update", "debian", "termux")):
+        for args in ((), ("upgrade",), ("reload",), ("update", "--help"), ("update", "debian", "termux")):
             with self.subTest(args=args):
                 rc, output = self.envi(*args)
                 self.assertEqual(rc, 1)

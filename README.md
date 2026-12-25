@@ -13,7 +13,8 @@ This clones envi into `~/.envi/src` and runs all setup steps. It's a read-only i
 no git identity, and pushing is disabled. The OS is detected; to choose one, pass it on:
 `... | bash -s -- debian` (`debian`, `xubuntu`, `redhat` or `termux`).
 
-To update later, run `envi update`: it pulls the latest envi and runs the setup steps again.
+To update later, run `envi update`: it pulls the latest envi, runs the setup steps again and
+reloads the aliases and settings in the current shell.
 
 `install_dev.sh` is for a machine where envi itself is developed: it clones into `~/prj/envi`, sets
 up the git identity and SSH keys, and pushes over SSH.
@@ -40,7 +41,7 @@ After setup, a new shell has these:
 
 | Command | What it does |
 |---|---|
-| `envi` | `envi update` updates envi and its setup, `envi --version` shows the date and time of its last commit |
+| `envi` | `envi update` updates envi and its setup, `envi reload` reloads its aliases and settings in the current shell, `envi --version` shows the date and time of its last commit |
 | `ff`, `vf`, `grepf`, `grepvim`, `replacef` | Find files by fuzzy patterns, then list them, open them in vim, grep or replace in them |
 | `got` | An interactive git console |
 | `git-diff-and-add` | Walk through the modified files, and stage, edit or skip each one |

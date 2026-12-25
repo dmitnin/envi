@@ -8,8 +8,22 @@ alias grep="grep --color=auto --exclude-dir=.git --exclude-dir=build --exclude-d
 
 alias activate="source .venv/bin/activate"
 
-alias envi="$ENVI_DIR/bash/envi.sh"
-complete -W "update --version --help" envi
+# A function, not an alias: "envi reload", and "envi update" at its end, reload this file in the
+# current shell, which a script can't do.
+envi() {
+    if [[ "$*" != "reload" ]]; then
+        "$ENVI_DIR/bash/envi.sh" "$@" || return
+        [[ "${1:-}" == "update" ]] || return 0
+    fi
+
+    if [[ ! -f "$ENVI_DIR/static/bashrc.sh" ]]; then
+        echo "Can't reload: no file '$ENVI_DIR/static/bashrc.sh'" >&2
+        return 1
+    fi
+    source "$ENVI_DIR/static/bashrc.sh"
+    echo "Reloaded '$ENVI_DIR/static/bashrc.sh' in this shell" >&2
+}
+complete -W "update reload --version --help" envi
 
 alias git-diff-and-add="$ENVI_PYTHON $ENVI_DIR/python/git_diff_and_add.py"
 alias git-push-feature="$ENVI_DIR/bash/git_push_feature.sh"
