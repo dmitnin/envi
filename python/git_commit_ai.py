@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """
-Commit the staged changes with a message written by Claude: `claude -p` reads
-the staged diff and suggests several messages in the house style, from terse
-to detailed; pick one with the arrow keys and Enter, or quit with q.
+Commit the staged changes with a message written by AI: Claude Code (`claude`)
+or GitHub Copilot CLI (`copilot`) reads the staged diff and suggests several
+messages in the house style, from terse to detailed; pick one with the arrow
+keys and Enter, or quit with q.
 
-The session isn't saved (--no-session-persistence), so it doesn't show up among
-past Claude sessions, and Claude gets no tools: it only reads the diff.
+Uses the first of the two that is installed, unless --cli names one. Log in to
+it beforehand: run `claude` and type /login, or run `copilot login`.
+
+The AI gets no tools: it only reads the diff. Claude Code doesn't save the
+session; Copilot has no option for that, so its session, with the diff, stays in
+~/.copilot, but isn't synced to the GitHub account.
 
 Run through the shell function git-commit-ai of static/bashrc.sh, the chosen
 `git commit -m ...` goes into the shell's history, to run again with the up
@@ -20,6 +25,7 @@ from prompt_toolkit.layout.containers import Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 
 import argparse
+import dataclasses
 import os
 import re
 import shlex
@@ -29,7 +35,43 @@ import sys
 import time
 
 
-MODEL = "haiku"
+@dataclasses.dataclass(frozen=True)
+class Cli:
+    """
+    An AI command-line tool that reads a prompt on stdin and prints the answer.
+    """
+    title: str
+    command: list[str]
+
+
+# By the name of the executable, in order of preference.
+CLIS = {
+    "claude": Cli(
+        title   = "Claude Code",
+        command = [
+            "claude",
+            "-p",
+            "--model", "haiku",
+            "--no-session-persistence",
+            "--tools", "",
+        ],
+    ),
+    # Without -p: with it, copilot ignores stdin.
+    "copilot": Cli(
+        title   = "GitHub Copilot CLI",
+        command = [
+            "copilot",
+            "--silent",
+            "--model", "claude-haiku-5.5",
+            "--sync-session=off",
+            "--available-tools=",
+            "--disable-builtin-mcps",
+            "--no-custom-instructions",
+            "--no-ask-user",
+            "--no-color",
+        ],
+    ),
+}
 ALTERNATIVES = 5
 HISTORY_FILE_ENV = "ENVI_GIT_COMMIT_AI_HISTFILE"
 INSTRUCTION = "Select commit message (↑↓ to move, Enter to confirm, q to quit)"
@@ -116,7 +158,7 @@ def build_prompt(staged_diff: str, alternatives: int) -> str:
 
 def parse_messages(text: str) -> list[str]:
     """
-    The messages of Claude's answer, one a line, without their numbers.
+    The messages of the AI's answer, one a line, without their numbers.
     """
     lines = [
         line.strip()
@@ -130,22 +172,40 @@ def parse_messages(text: str) -> list[str]:
     ]
 
 
-def generate_messages(staged_diff: str, alternatives: int) -> list[str]:
-    if shutil.which("claude") is None:
-        raise GitCommitAiError("Claude Code isn't installed: no `claude` in PATH")
+def find_cli(name: str | None) -> str:
+    """
+    The name of the CLI to use: `name` if given, else the first one installed.
+    """
+    if name is not None:
+        if shutil.which(name) is None:
+            raise GitCommitAiError(f"{CLIS[name].title} isn't installed: no `{name}` in PATH")
+        return name
 
-    print("Generating commit messages...", flush=True)
+    for candidate in CLIS:
+        if shutil.which(candidate) is not None:
+            return candidate
+
+    titles = " nor ".join(cli.title for cli in CLIS.values())
+    commands = " or ".join(f"`{candidate}`" for candidate in CLIS)
+    raise GitCommitAiError(f"neither {titles} is installed: no {commands} in PATH")
+
+
+def generate_messages(staged_diff: str, alternatives: int, cli_name: str | None = None) -> list[str]:
+    cli_name = find_cli(cli_name)
+    cli = CLIS[cli_name]
+
+    print(f"Generating commit messages with {cli.title}...", flush=True)
     started = time.monotonic()
 
     # The prompt goes in on stdin: as an argument, a large diff would exceed the system's limit.
     result = subprocess.run(
-        ["claude", "-p", "--model", MODEL, "--no-session-persistence", "--tools", ""],
+        cli.command,
         input=build_prompt(staged_diff, alternatives),
         capture_output=True,
         text=True,
     )
     if result.returncode != 0:
-        raise GitCommitAiError(f"claude failed: {result.stderr.strip() or result.stdout.strip()}")
+        raise GitCommitAiError(f"{cli_name} failed: {result.stderr.strip() or result.stdout.strip()}")
 
     print(f"Done in {time.monotonic() - started:.1f}s", flush=True)
     return parse_messages(result.stdout)
@@ -220,10 +280,12 @@ def commit(message: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
-    ).parse_args(argv)
+    )
+    parser.add_argument("--cli", choices=list(CLIS), help="the AI tool to use (default: the first one installed)")
+    args = parser.parse_args(argv)
 
     try:
         staged_diff = get_staged_diff()
@@ -231,7 +293,7 @@ def main(argv: list[str] | None = None) -> int:
             print("No staged changes.")
             return 1
 
-        messages = generate_messages(staged_diff, alternatives=ALTERNATIVES)
+        messages = generate_messages(staged_diff, alternatives=ALTERNATIVES, cli_name=args.cli)
         if not messages:
             print("No commit messages generated.")
             return 1

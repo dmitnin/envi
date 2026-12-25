@@ -45,7 +45,7 @@ After setup, a new shell has these:
 | `ff`, `vf`, `grepf`, `grepvim`, `replacef` | Find files by fuzzy patterns, then list them, open them in vim, grep or replace in them |
 | `got` | An interactive git console |
 | `git-diff-and-add` | Walk through the modified files, and stage, edit or skip each one |
-| `git-commit-ai` | Commit the staged changes with a message suggested by Claude (needs Claude Code) |
+| `git-commit-ai` | Commit the staged changes with a message suggested by AI (needs Claude Code or GitHub Copilot CLI, logged in) |
 | `git-push-feature` | Push the current branch, if it's one of your feature branches |
 | `git-merge-master` | Merge the latest main branch into the current feature branch |
 | `icat` | Show an image in the terminal |
