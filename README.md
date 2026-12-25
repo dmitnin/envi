@@ -46,7 +46,7 @@ After setup, a new shell has these:
 | `git-push-feature` | Push the current branch, if it's one of your feature branches |
 | `git-merge-master` | Merge the latest main branch into the current feature branch |
 | `icat` | Show an image in the terminal |
-| `dude` | Small tools: `dude setup` re-applies settings that get reset, `dude term` shows terminal colors |
+| `dude` | Small tools: `dude setup` re-applies settings that get reset, `dude term` shows terminal colors, `dude unicode` and `dude ascii` find symbols and ASCII art by keywords |
 
 Each takes `--help`. `git-push-feature` and `git-merge-master` need `ENVI_GIT_FEATURE_BRANCHES`, the
 globs of your feature branches, e.g. `export ENVI_GIT_FEATURE_BRANCHES='feature/<name>/*:release/*'`.

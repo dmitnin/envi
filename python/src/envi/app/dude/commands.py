@@ -1,8 +1,10 @@
 from envi.app.dude.command.command import Command
 from envi.app.dude.command.group import CommandGroup
+from envi.app.dude.command.handler.ascii import CommandHandlerAscii
 from envi.app.dude.command.handler.bash_script import CommandHandlerBashScript
 from envi.app.dude.command.handler.term_colors import CommandHandlerTermColors
 from envi.app.dude.command.handler.term_palette import CommandHandlerTermPalette
+from envi.app.dude.command.handler.unicode import CommandHandlerUnicode
 
 
 # The tree of commands, in the order of --help. The root's name is the program's.
@@ -39,6 +41,16 @@ DUDE = CommandGroup(
                     handler = CommandHandlerTermPalette(),
                 ),
             ],
+        ),
+        Command(
+            name    = "unicode",
+            desc    = "Find Unicode symbols by keywords",
+            handler = CommandHandlerUnicode(),
+        ),
+        Command(
+            name    = "ascii",
+            desc    = "Find ASCII art by keywords",
+            handler = CommandHandlerAscii(),
         ),
     ],
 )
